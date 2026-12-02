@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+import 'package:revolta/data/ean.dart';
 import 'package:revolta/data/scan_service.dart';
+import 'package:revolta/models/scan_result.dart';
+import 'package:revolta/screens/product_form_screen.dart';
 import 'package:revolta/screens/result_screen.dart';
 import 'package:revolta/state/wallet.dart';
 import 'package:revolta/theme.dart';
@@ -58,7 +61,13 @@ class _ScannerScreenState extends State<ScannerScreen> {
     setState(() => _busy = false);
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => ResultScreen(result: result, wallet: widget.wallet),
+        builder: (_) => result is UnknownProductResult && isValidEan(result.ean)
+            ? ProductFormScreen(
+                ean: result.ean,
+                scanService: widget.scanService,
+                wallet: widget.wallet,
+              )
+            : ResultScreen(result: result, wallet: widget.wallet),
       ),
     );
     if (wasRunning && mounted) await _camera.start();

@@ -33,8 +33,9 @@ class WalletScreen extends StatelessWidget {
       builder: (context) => AlertDialog(
         title: const Text('Reset wallet?'),
         content: const Text(
-          'This removes every scanned container and sets your balance '
-          'back to €0.00.',
+          'Do this after you return your containers. Your balance is added '
+          'to your returned all-time total, and the wallet goes back to '
+          '€0.00.',
         ),
         actions: [
           TextButton(
@@ -62,21 +63,27 @@ class WalletScreen extends StatelessWidget {
             builder: (context, _) => Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _Header(
-                  onReset: wallet.scans.isEmpty
-                      ? null
-                      : () => _confirmReset(context),
-                ),
-                const SizedBox(height: 20),
-                _BalanceCard(
-                  balanceCents: wallet.balanceCents,
-                  containerCount: wallet.containerCount,
-                ),
-                const SizedBox(height: 16),
+                // Scrolls as one page so small screens and big fonts fit.
                 Expanded(
-                  child: Align(
-                    alignment: Alignment.topCenter,
-                    child: _RecentScans(scans: wallet.scans),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _Header(
+                          onReset: wallet.scans.isEmpty
+                              ? null
+                              : () => _confirmReset(context),
+                        ),
+                        const SizedBox(height: 20),
+                        _BalanceCard(
+                          balanceCents: wallet.balanceCents,
+                          containerCount: wallet.containerCount,
+                          returnedCents: wallet.returnedCents,
+                        ),
+                        const SizedBox(height: 16),
+                        _RecentScans(scans: wallet.scans),
+                      ],
+                    ),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -134,10 +141,12 @@ class _BalanceCard extends StatelessWidget {
   const _BalanceCard({
     required this.balanceCents,
     required this.containerCount,
+    required this.returnedCents,
   });
 
   final int balanceCents;
   final int containerCount;
+  final int returnedCents;
 
   @override
   Widget build(BuildContext context) {
@@ -168,6 +177,11 @@ class _BalanceCard extends StatelessWidget {
           Text(
             '$containerCount $noun · ${formatEuros(voltaDepositCents)} each',
             style: textTheme.bodyLarge?.copyWith(color: Colors.white),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '${formatEuros(returnedCents)} returned all time',
+            style: textTheme.bodyMedium?.copyWith(color: Colors.white70),
           ),
         ],
       ),
@@ -209,15 +223,14 @@ class _RecentScans extends StatelessWidget {
               ),
             )
           else
-            Flexible(
-              child: ListView.separated(
-                shrinkWrap: true,
-                padding: const EdgeInsets.fromLTRB(18, 0, 18, 6),
-                itemCount: scans.length,
-                separatorBuilder: (_, _) =>
-                    const Divider(height: 1, color: AppColors.border),
-                itemBuilder: (_, i) => _ScanTile(scan: scans[i]),
-              ),
+            ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(18, 0, 18, 6),
+              itemCount: scans.length,
+              separatorBuilder: (_, _) =>
+                  const Divider(height: 1, color: AppColors.border),
+              itemBuilder: (_, i) => _ScanTile(scan: scans[i]),
             ),
         ],
       ),

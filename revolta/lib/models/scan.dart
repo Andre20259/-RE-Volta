@@ -14,5 +14,15 @@ class Scan {
   /// Deposit this container is worth, in cents.
   final int depositCents;
 
-  // TODO: add toJson/fromJson so the wallet can save scans on the device.
+  factory Scan.fromJson(Map<String, dynamic> json) => Scan(
+    product: Product.fromJson(json['product'] as Map<String, dynamic>),
+    scannedAt: DateTime.parse(json['scannedAt'] as String),
+    depositCents: json['depositCents'] as int,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'product': product.toJson(),
+    'scannedAt': scannedAt.toIso8601String(),
+    'depositCents': depositCents,
+  };
 }

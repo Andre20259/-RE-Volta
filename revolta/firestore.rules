@@ -1,0 +1,26 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Products people added in the app (lib/data/contributions.dart). Anyone can read;
+    // a barcode is added once and never changed from the app. Fix wrong entries in the console.
+    match /products/{id} {
+      allow read: if true;
+      allow create: if isValidProduct(request.resource.data, id);
+    }
+    // Keep in line with Product.toJson() and describedDepositCents().
+    function isValidProduct(d, id) {
+      let keys = ['ean', 'name', 'material', 'liters', 'depositCents', 'type', 'hasVoltaSymbol', 'createdAt'];
+      let volta = d.type != 'carton' && d.material != 'glass' && d.liters <= 3 && d.hasVoltaSymbol == true;
+      return d.keys().hasOnly(keys) && d.keys().hasAll(keys)
+        && d.ean is string && d.ean.matches('[0-9]{8,13}') && d.ean.replace('^0+', '') == id
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 60
+        && d.material in ['plastic', 'metal', 'glass']
+        && d.liters is number && d.liters > 0 && d.liters <= 20
+        && d.type in ['can', 'carton', 'bottle']
+        && d.hasVoltaSymbol is bool
+        && d.depositCents is int
+        && ((volta && d.depositCents == 10) || (!volta && d.depositCents == 0))
+        && d.createdAt == request.time;
+    }
+  }
+}

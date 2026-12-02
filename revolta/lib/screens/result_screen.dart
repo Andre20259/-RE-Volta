@@ -78,9 +78,7 @@ class ResultScreen extends StatelessWidget {
       _ProductCard(name: 'Unknown product', ean: ean),
       const _NoteCard(
         lead: 'Why:',
-        text:
-            "This barcode isn't in the Volta catalogue. Check the number "
-            'and try again.',
+        text: "That isn't a valid barcode number. Check it and try again.",
       ),
     ],
   };

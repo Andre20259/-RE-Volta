@@ -38,17 +38,47 @@ quit.
 
 ### Trying it out
 
-The camera isn't connected yet. On the scanner screen, tap
-**Type the code instead** and enter one of the sample codes:
+Point the camera at a barcode, or on the scanner screen tap
+**Type the code instead** and enter one of these codes:
 
-| Code            | Product            |
-|-----------------|--------------------|
-| `5601234000016` | Água mineral 1.5 L |
-| `5601234000023` | Cola lata 33 cl    |
-| `5601234000054` | Vinho tinto 75 cl  |
+| Code            | Product                  | Result              |
+|-----------------|--------------------------|---------------------|
+| `5601163108715` | Luso Fruta 1 L           | Volta, +€0.10       |
+| `5601163101129` | Luso pack of 6, 0.5 L    | Volta, +€0.60       |
+| `5601163002716` | Luso 7 L jug             | Not a Volta container |
 
-Any other number shows "Product not found". The full sample list is in
-`lib/data/placeholder_data.dart`.
+The known products are in `assets/products.json`, built from
+`../bebidas_elcorteingles.csv` with `python tool/build_products.py`. Any other
+valid barcode (try `5601234000016`) opens a short form asking for the name,
+capacity, type, material and whether it shows the Volta symbol; the answer is
+shared with everyone (see below). A number with a wrong check digit shows
+"Product not found".
+
+## Shared products (Firebase)
+
+Products people describe in the app are saved in Cloud Firestore so every
+phone recognises them. Without this setup the app still works, but those
+products are only remembered until the app closes.
+
+1. Install Node.js, then run `npm install -g firebase-tools`, `firebase login`
+   and `dart pub global activate flutterfire_cli`. Add
+   `%LOCALAPPDATA%\Pub\Cache\bin` to your PATH.
+2. At [console.firebase.google.com](https://console.firebase.google.com),
+   create a project (the free Spark plan is enough; Analytics isn't needed).
+3. **Build → Firestore Database → Create database**: pick a location near you
+   (e.g. `europe-southwest1`) and **production mode**.
+4. **Firestore → Rules**: paste the contents of `firestore.rules` and click
+   **Publish**. Don't use test mode: the rules are what stop people from
+   overwriting entries or saving wrong deposits.
+5. In `revolta/`, run
+   `flutterfire configure --project=<your-project-id> --platforms=android`.
+   It adds `android/app/google-services.json` and the Google Services Gradle
+   plugin. These files hold no secrets; the rules are the protection.
+6. `flutter run`, describe an unknown product, and check it appears under
+   **Firestore → Data → products**. Scan it on a second phone: no form.
+
+A wrong entry can be fixed or deleted in the Firebase console; the app can
+only add products, never change them.
 
 ## Build
 
