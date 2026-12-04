@@ -1,0 +1,144 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:revolta/state/settings.dart';
+
+Future<Settings> loaded() async {
+  final s = Settings();
+  await s.load();
+  return s;
+}
+
+void main() {
+  test('nothing saved follows the phone', () async {
+    SharedPreferences.setMockInitialValues({});
+    final s = await loaded();
+    expect(s.themeMode, ThemeMode.system);
+    expect(s.locale, isNull);
+  });
+
+  test('setters notify at once and are read back after a restart', () async {
+    SharedPreferences.setMockInitialValues({});
+    final s = await loaded();
+    var notified = 0;
+    s.addListener(() => notified++);
+    s.setThemeMode(ThemeMode.dark);
+    expect(s.themeMode, ThemeMode.dark);
+    expect(notified, 1);
+    s.setLocale(const Locale('pt'));
+    expect(s.locale, const Locale('pt'));
+    expect(notified, 2);
+
+    final again = await loaded();
+    expect(again.themeMode, ThemeMode.dark);
+    expect(again.locale, const Locale('pt'));
+  });
+
+  test('the last of several quick changes is the one saved', () async {
+    SharedPreferences.setMockInitialValues({});
+    await loaded()
+      ..setThemeMode(ThemeMode.dark)
+      ..setThemeMode(ThemeMode.light)
+      ..setLocale(const Locale('pt'))
+      ..setLocale(const Locale('en'));
+    final again = await loaded();
+    expect(again.themeMode, ThemeMode.light);
+    expect(again.locale, const Locale('en'));
+  });
+
+  test('going back to the phone language removes the saved key', () async {
+    SharedPreferences.setMockInitialValues({'languageCode': 'pt'});
+    final s = await loaded();
+    expect(s.locale, const Locale('pt'));
+    s.setLocale(null);
+    expect(s.locale, isNull);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.containsKey('languageCode'), isFalse);
+    expect((await loaded()).locale, isNull);
+  });
+
+  test('unknown values fall back to following the phone', () async {
+    SharedPreferences.setMockInitialValues({
+      'themeMode': 'purple',
+      'languageCode': 'fr',
+    });
+    final s = await loaded();
+    expect(s.themeMode, ThemeMode.system);
+    expect(s.locale, isNull);
+  });
+
+  test('wrong-typed values fall back without throwing', () async {
+    SharedPreferences.setMockInitialValues({'themeMode': 2, 'languageCode': 7});
+    final s = await loaded();
+    expect(s.themeMode, ThemeMode.system);
+    expect(s.locale, isNull);
+  });
+
+  test('settings changes leave the saved wallet untouched', () async {
+    const wallet = '{"history":[],"atHome":0,"returnedCents":30}';
+    SharedPreferences.setMockInitialValues({'wallet': wallet});
+    await loaded()
+      ..setThemeMode(ThemeMode.dark)
+      ..setLocale(const Locale('pt'))
+      ..setLocale(null);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('wallet'), wallet);
+  });
+
+  test('toJson and restore round-trip the choices', () {
+    final s = Settings()
+      ..setThemeMode(ThemeMode.dark)
+      ..setLocale(const Locale('pt'));
+    expect(s.toJson(), {'themeMode': 'dark', 'languageCode': 'pt'});
+    expect(Settings().toJson(), {'themeMode': 'system', 'languageCode': null});
+
+    final copy = Settings();
+    var notified = 0;
+    copy.addListener(() => notified++);
+    copy.restore(s.toJson());
+    expect(notified, greaterThan(0));
+    expect(copy.themeMode, ThemeMode.dark);
+    expect(copy.locale, const Locale('pt'));
+  });
+
+  test('restore saves when loaded', () async {
+    SharedPreferences.setMockInitialValues({});
+    (await loaded()).restore({'themeMode': 'light', 'languageCode': 'en'});
+    final again = await loaded();
+    expect(again.themeMode, ThemeMode.light);
+    expect(again.locale, const Locale('en'));
+  });
+
+  test('restoring unknown values follows the phone', () async {
+    SharedPreferences.setMockInitialValues({
+      'themeMode': 'dark',
+      'languageCode': 'pt',
+    });
+    final s = await loaded();
+    s.restore({'themeMode': 'purple', 'languageCode': 'fr'});
+    expect(s.themeMode, ThemeMode.system);
+    expect(s.locale, isNull);
+    s
+      ..setThemeMode(ThemeMode.dark)
+      ..restore({'themeMode': 2, 'languageCode': 7});
+    expect(s.themeMode, ThemeMode.system);
+    expect(s.locale, isNull);
+    final again = await loaded();
+    expect(again.themeMode, ThemeMode.system);
+    expect(again.locale, isNull);
+  });
+
+  test('an unloaded Settings changes in memory and saves nothing', () async {
+    SharedPreferences.setMockInitialValues({});
+    final s = Settings()
+      ..setThemeMode(ThemeMode.light)
+      ..setLocale(const Locale('en'));
+    expect(s.themeMode, ThemeMode.light);
+    expect(s.locale, const Locale('en'));
+    s.setLocale(null);
+    expect(s.locale, isNull);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getKeys(), isEmpty);
+  });
+}

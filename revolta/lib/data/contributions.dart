@@ -7,9 +7,11 @@ import 'package:flutter/foundation.dart';
 import 'package:revolta/data/ean.dart';
 import 'package:revolta/models/product.dart';
 
-/// Products people added, shared with every phone.
+/// The shared product database: the whole catalogue (uploaded with
+/// tool/upload_products.py) plus products people added in the app.
 abstract interface class Contributions {
-  /// Null when nobody added it, or offline and not cached. Never throws.
+  /// Null when it isn't there, or it can't be reached in time and isn't
+  /// cached (the bundled file answers then). Never throws.
   Future<Product?> lookup(String ean);
 
   /// Saves for everyone; returns at once (queued). Never overwrites an
@@ -41,7 +43,15 @@ class _FirestoreContributions implements Contributions {
   @override
   Future<Product?> lookup(String ean) async {
     try {
-      final data = (await _products.doc(eanKey(ean)).get()).data();
+      final doc = _products.doc(eanKey(ean));
+      // On a bad network Firestore waits ~10 s for the server before using its
+      // cache, so after 3 s ask the cache; a miss throws and the bundled file
+      // answers.
+      final snapshot = await doc.get().timeout(
+        const Duration(seconds: 3),
+        onTimeout: () => doc.get(const GetOptions(source: Source.cache)),
+      );
+      final data = snapshot.data();
       return data == null ? null : Product.fromJson(data);
     } catch (e) {
       debugPrint('Shared products: lookup of $ean failed: $e');

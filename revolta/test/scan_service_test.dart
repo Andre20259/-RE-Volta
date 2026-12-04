@@ -35,8 +35,31 @@ void main() {
       catalog: catalog,
       contributions: contributions,
       wallet: wallet,
+      suggest: (_) async => null,
     );
   });
+
+  test(
+    'an unknown valid code carries the Open Food Facts suggestion',
+    () async {
+      final asked = <String>[];
+      final s = ScanService(
+        catalog: catalog,
+        contributions: contributions,
+        wallet: wallet,
+        suggest: (ean) async {
+          asked.add(ean);
+          return const ProductSuggestion(name: 'Pepsi');
+        },
+      );
+      final result = await s.submit('5601234000016') as UnknownProductResult;
+      expect(result.suggestion?.name, 'Pepsi');
+      // Known codes and bad check digits never reach Open Food Facts.
+      await s.submit('5601163108715');
+      await s.submit('1234567890123');
+      expect(asked, ['5601234000016']);
+    },
+  );
 
   ScanResult addCan({required bool symbol, String ean = '5601234000016'}) =>
       service.addProduct(
@@ -48,21 +71,27 @@ void main() {
         hasVoltaSymbol: symbol,
       );
 
-  test('the bundled list wins over a shared entry for the same code', () async {
+  test('the shared database wins over the bundled file', () async {
     contributions.add(
       const Product(
         ean: '5601163108715',
-        name: 'Wrong',
+        name: 'Corrected in the database',
         material: ContainerMaterial.glass,
         volumeLiters: 1,
         depositCents: 0,
-        type: ContainerType.bottle,
-        hasVoltaSymbol: false,
       ),
     );
     final result = await service.submit('5601163108715');
-    expect(result, isA<VoltaResult>());
-    expect((result as VoltaResult).scan.product.name, isNot('Wrong'));
+    expect(
+      (result as NotVoltaResult).product.name,
+      'Corrected in the database',
+    );
+  });
+
+  test('the bundled file answers when the database has nothing', () async {
+    // Same as offline: the Firestore lookup returns null on any failure.
+    final result = await service.submit('5601163108715');
+    expect((result as VoltaResult).scan.depositCents, 10);
   });
 
   test(
@@ -115,6 +144,7 @@ void main() {
       catalog: catalog,
       contributions: broken,
       wallet: wallet,
+      suggest: (_) async => null,
     );
     expect(await s.submit('1234567890123'), isA<UnknownProductResult>());
     expect(await s.submit('0000000000000'), isA<UnknownProductResult>());

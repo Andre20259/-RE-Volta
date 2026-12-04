@@ -1,30 +1,9 @@
-/// What a drink container is made of.
-enum ContainerMaterial {
-  plastic('Plastic', 'plastic'),
-  metal('Metal', 'can'),
-  glass('Glass', 'glass'),
-  other('Other', 'other');
+/// What a drink container is made of. Its translated labels are in
+/// lib/utils/format.dart.
+enum ContainerMaterial { plastic, metal, glass, other }
 
-  const ContainerMaterial(this.label, this.listLabel);
-
-  /// Name shown on tags, e.g. "Plastic".
-  final String label;
-
-  /// Short word shown in the wallet list, e.g. "can".
-  final String listLabel;
-}
-
-/// How a person describes the container. lata / embalagem / garrafa.
-enum ContainerType {
-  can('Can'), // lata
-  carton('Carton'), // embalagem
-  bottle('Bottle'); // garrafa
-
-  const ContainerType(this.label);
-
-  /// Shown on the form.
-  final String label;
-}
+/// How a person describes the container. lata / pacote / garrafa.
+enum ContainerType { can, carton, bottle }
 
 /// A drink product, identified by its barcode.
 class Product {
@@ -80,4 +59,15 @@ class Product {
 
   /// The person's answer; null for bundled-list products.
   final bool? hasVoltaSymbol;
+}
+
+/// What Open Food Facts knows about a barcode, used to pre-fill the
+/// "Product not found" form. Any field may be missing.
+class ProductSuggestion {
+  const ProductSuggestion({this.name, this.liters, this.type, this.material});
+
+  final String? name;
+  final double? liters;
+  final ContainerType? type;
+  final ContainerMaterial? material;
 }

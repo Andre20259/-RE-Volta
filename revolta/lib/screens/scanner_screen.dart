@@ -4,6 +4,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 
 import 'package:revolta/data/ean.dart';
 import 'package:revolta/data/scan_service.dart';
+import 'package:revolta/l10n/app_localizations.dart';
 import 'package:revolta/models/scan_result.dart';
 import 'package:revolta/screens/product_form_screen.dart';
 import 'package:revolta/screens/result_screen.dart';
@@ -64,6 +65,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
         builder: (_) => result is UnknownProductResult && isValidEan(result.ean)
             ? ProductFormScreen(
                 ean: result.ean,
+                suggestion: result.suggestion,
                 scanService: widget.scanService,
                 wallet: widget.wallet,
               )
@@ -87,20 +89,18 @@ class _ScannerScreenState extends State<ScannerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
     return Scaffold(
       backgroundColor: AppColors.scannerDark,
       appBar: AppBar(
         backgroundColor: AppColors.scannerDark,
         foregroundColor: Colors.white,
         centerTitle: true,
-        leading: IconButton(
-          icon: const Icon(Icons.close),
-          tooltip: 'Close',
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: const Text(
-          'Scan a bottle or can',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+        // Material's own tooltip: "Close" / "Fechar".
+        leading: const CloseButton(),
+        title: Text(
+          l.scannerTitle,
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
         ),
         actions: [
           ValueListenableBuilder(
@@ -112,7 +112,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
                   on ? Icons.flash_on : Icons.flash_off,
                   color: on ? AppColors.torch : null,
                 ),
-                tooltip: on ? 'Turn flash off' : 'Turn flash on',
+                tooltip: on ? l.scannerFlashOff : l.scannerFlashOn,
                 // Disabled while the camera is off or the device has no flash.
                 onPressed:
                     state.isRunning &&
@@ -142,28 +142,31 @@ class _ScannerScreenState extends State<ScannerScreen> {
                     child: MobileScanner(
                       controller: _camera,
                       onDetect: _onDetect,
-                      errorBuilder: (context, error) => const Align(
+                      errorBuilder: (context, error) => Align(
                         alignment: Alignment.topCenter,
                         child: Padding(
-                          padding: EdgeInsets.all(24),
+                          padding: const EdgeInsets.all(24),
                           child: Text(
-                            'Camera unavailable. Type the code instead.',
+                            l.scannerCameraUnavailable,
                             textAlign: TextAlign.center,
-                            style: TextStyle(color: Colors.white, fontSize: 16),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 16,
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
                   const Center(child: _ScanFrame()),
-                  const Positioned(
+                  Positioned(
                     left: 24,
                     right: 24,
                     bottom: 40,
                     child: Text(
-                      'Point the camera at the barcode',
+                      l.scannerHint,
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.white, fontSize: 16),
+                      style: const TextStyle(color: Colors.white, fontSize: 16),
                     ),
                   ),
                   if (_busy)
@@ -177,14 +180,14 @@ class _ScannerScreenState extends State<ScannerScreen> {
             ),
           ),
           ColoredBox(
-            color: Colors.white,
+            color: ColorScheme.of(context).surfaceContainerLowest,
             child: SafeArea(
               top: false,
               child: Padding(
                 padding: const EdgeInsets.all(20),
                 child: OutlinedButton(
                   onPressed: _busy ? null : _typeCode,
-                  child: const Text('Type the code instead'),
+                  child: Text(l.scannerTypeCode),
                 ),
               ),
             ),
@@ -251,6 +254,7 @@ class _ManualCodeSheetState extends State<_ManualCodeSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
     final textTheme = TextTheme.of(context);
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -259,42 +263,50 @@ class _ManualCodeSheetState extends State<_ManualCodeSheet> {
         20,
         20 + MediaQuery.viewInsetsOf(context).bottom,
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'Type the barcode number',
-            style: textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            "It's the number printed under the bars.",
-            style: textTheme.bodyMedium?.copyWith(color: AppColors.textMuted),
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _controller,
-            autofocus: true,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            maxLength: 13,
-            textInputAction: TextInputAction.done,
-            onSubmitted: (_) => _done(),
-            decoration: const InputDecoration(
-              hintText: '13-digit number',
-              border: OutlineInputBorder(),
+      // Scrolls when the keyboard leaves too little room (the Portuguese
+      // title takes two lines on a small phone).
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              l.manualTitle,
+              style: textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
             ),
-          ),
-          const SizedBox(height: 8),
-          ListenableBuilder(
-            listenable: _controller,
-            builder: (context, _) => FilledButton(
-              onPressed: _controller.text.isEmpty ? null : _done,
-              child: const Text('Check code'),
+            const SizedBox(height: 4),
+            Text(
+              l.manualSubtitle,
+              style: textTheme.bodyMedium?.copyWith(
+                color: ColorScheme.of(context).onSurfaceVariant,
+              ),
             ),
-          ),
-        ],
+            const SizedBox(height: 16),
+            TextField(
+              controller: _controller,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              maxLength: 13,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _done(),
+              decoration: InputDecoration(
+                hintText: l.manualHint,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 8),
+            ListenableBuilder(
+              listenable: _controller,
+              builder: (context, _) => FilledButton(
+                onPressed: _controller.text.isEmpty ? null : _done,
+                child: Text(l.manualCheck),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

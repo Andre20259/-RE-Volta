@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import 'package:revolta/data/scan_service.dart';
+import 'package:revolta/l10n/app_localizations.dart';
 import 'package:revolta/models/product.dart';
 import 'package:revolta/models/scan_result.dart';
 import 'package:revolta/screens/result_screen.dart';
 import 'package:revolta/state/wallet.dart';
-import 'package:revolta/theme.dart';
+import 'package:revolta/utils/format.dart';
 
 /// Asks what a valid but unknown barcode is, then shows its result (S3/S4).
 class ProductFormScreen extends StatefulWidget {
@@ -14,9 +16,14 @@ class ProductFormScreen extends StatefulWidget {
     required this.ean,
     required this.scanService,
     required this.wallet,
+    this.suggestion,
   });
 
   final String ean;
+
+  /// What Open Food Facts knows, to pre-fill the answers. Never the symbol:
+  /// only the person holding the container can see it.
+  final ProductSuggestion? suggestion;
   final ScanService scanService;
   final Wallet wallet;
 
@@ -61,8 +68,13 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     if (_result case final result?) {
       return ResultScreen(result: result, wallet: widget.wallet);
     }
+    final l = AppLocalizations.of(context);
     final textTheme = TextTheme.of(context);
-    final muted = textTheme.bodyLarge?.copyWith(color: AppColors.textMuted);
+    final muted = textTheme.bodyLarge?.copyWith(
+      color: ColorScheme.of(context).onSurfaceVariant,
+    );
+    final suggestion = widget.suggestion;
+    final liters = suggestion?.liters;
     return Scaffold(
       body: SafeArea(
         child: Padding(
@@ -79,74 +91,83 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                       spacing: 16,
                       children: [
                         Text(
-                          'Product not found',
+                          l.productNotFound,
                           style: textTheme.headlineMedium?.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                        Text(
-                          'Tell us what it is. Your answers are shared with '
-                          'everyone using the app, so nobody has to add it '
-                          'again.',
-                          style: muted,
-                        ),
+                        Text(l.formIntro, style: muted),
                         Text('EAN ${widget.ean}', style: muted),
+                        if (suggestion != null)
+                          Text(l.formPrefilled, style: muted),
                         TextFormField(
+                          initialValue: suggestion?.name,
                           autovalidateMode: AutovalidateMode.onUserInteraction,
                           maxLength: 60,
                           textInputAction: TextInputAction.next,
-                          decoration: const InputDecoration(
-                            labelText: 'Name',
-                            border: OutlineInputBorder(),
+                          decoration: InputDecoration(
+                            labelText: l.formName,
+                            border: const OutlineInputBorder(),
                           ),
                           validator: (text) {
                             final name = (text ?? '').trim();
-                            if (name.isEmpty) return 'Enter the name';
+                            if (name.isEmpty) return l.formNameEmpty;
                             // maxLength counts what's on screen; the shared
                             // database's 60 counts code points (emoji are longer).
-                            if (name.length > 60) return 'Use a shorter name';
+                            if (name.length > 60) return l.formNameTooLong;
                             return null;
                           },
                           onSaved: (text) => _name = text!.trim(),
                         ),
                         TextFormField(
+                          // "1" rather than "1.0"; "0,33" in Portuguese.
+                          initialValue: liters == null
+                              ? null
+                              : NumberFormat(
+                                  '0.###',
+                                  l.localeName,
+                                ).format(liters),
                           autovalidateMode: AutovalidateMode.onUserInteraction,
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
                           ),
-                          decoration: const InputDecoration(
-                            labelText: 'Capacity (litres)',
-                            border: OutlineInputBorder(),
+                          decoration: InputDecoration(
+                            labelText: l.formCapacity,
+                            border: const OutlineInputBorder(),
                           ),
                           // 330 meant as ml fails the 20 L limit.
                           validator: (text) => switch (_parseLiters(text)) {
-                            final l? when l > 0 && l <= 20 => null,
-                            _ => 'Enter litres, e.g. 0.33',
+                            final parsed? when parsed > 0 && parsed <= 20 =>
+                              null,
+                            _ => l.formCapacityInvalid,
                           },
                           onSaved: (text) => _liters = _parseLiters(text)!,
                         ),
                         _ChoiceField<ContainerType>(
-                          label: 'Type',
+                          label: l.formType,
+                          initialValue: suggestion?.type,
                           choices: {
-                            for (final t in ContainerType.values) t: t.label,
+                            for (final t in ContainerType.values)
+                              t: containerTypeLabel(t, l),
                           },
                           onSaved: (value) => _type = value!,
                         ),
                         _ChoiceField<ContainerMaterial>(
-                          label: 'Material',
+                          label: l.formMaterial,
+                          initialValue: suggestion?.material,
                           choices: {
                             for (final m in const [
                               ContainerMaterial.plastic,
                               ContainerMaterial.metal,
                               ContainerMaterial.glass,
                             ])
-                              m: m.label,
+                              m: materialLabel(m, l),
                           },
                           onSaved: (value) => _material = value!,
                         ),
                         _ChoiceField<bool>(
-                          label: 'Does it show the Volta symbol?',
-                          choices: const {true: 'Yes', false: 'No'},
+                          label: l.formVoltaSymbol,
+                          choices: {true: l.yes, false: l.no},
                           onSaved: (value) => _hasVoltaSymbol = value!,
                         ),
                       ],
@@ -155,15 +176,12 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              FilledButton(
-                onPressed: _submit,
-                child: const Text('Add product'),
-              ),
+              FilledButton(onPressed: _submit, child: Text(l.formAdd)),
               const SizedBox(height: 8),
               // Back to the scanner, nothing saved.
               TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text('Scan next'),
+                child: Text(l.scanNext),
               ),
             ],
           ),
@@ -173,24 +191,29 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   }
 }
 
-/// One question answered by tapping a segment; nothing chosen at first.
+/// One question answered by tapping a segment; nothing chosen at first
+/// unless Open Food Facts suggested an answer.
 class _ChoiceField<T extends Object> extends StatelessWidget {
   const _ChoiceField({
     required this.label,
     required this.choices,
     required this.onSaved,
+    this.initialValue,
   });
 
   final String label;
   final Map<T, String> choices;
   final FormFieldSetter<T> onSaved;
+  final T? initialValue;
 
   @override
   Widget build(BuildContext context) {
     final textTheme = TextTheme.of(context);
     return FormField<T>(
+      initialValue: initialValue,
       autovalidateMode: AutovalidateMode.onUserInteraction,
-      validator: (value) => value == null ? 'Choose one' : null,
+      validator: (value) =>
+          value == null ? AppLocalizations.of(context).formChooseOne : null,
       onSaved: onSaved,
       builder: (field) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

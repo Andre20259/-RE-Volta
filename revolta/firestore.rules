@@ -1,8 +1,10 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Products people added in the app (lib/data/contributions.dart). Anyone can read;
-    // a barcode is added once and never changed from the app. Fix wrong entries in the console.
+    // The catalogue (uploaded by tool/upload_products.py with an admin key, which
+    // bypasses these rules) plus products people added in the app
+    // (lib/data/contributions.dart). Anyone can read; the app can only add a
+    // barcode that isn't there yet, never change one. Fix wrong entries in the console.
     match /products/{id} {
       allow read: if true;
       allow create: if isValidProduct(request.resource.data, id);
@@ -21,6 +23,14 @@ service cloud.firestore {
         && d.depositCents is int
         && ((volta && d.depositCents == 10) || (!volta && d.depositCents == 0))
         && d.createdAt == request.time;
+    }
+    // Each person's backup (lib/data/account.dart): only they can read or change it.
+    match /users/{uid} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['wallet', 'themeMode', 'languageCode', 'updatedAt'])
+        && request.resource.data.wallet is string
+        && request.resource.data.updatedAt is int;
     }
   }
 }

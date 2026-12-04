@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
 import 'package:revolta/data/volta_rules.dart';
+import 'package:revolta/l10n/app_localizations.dart';
 import 'package:revolta/models/scan_result.dart';
 import 'package:revolta/state/wallet.dart';
-import 'package:revolta/theme.dart';
+import 'package:revolta/tampinha.dart';
 import 'package:revolta/utils/format.dart';
 
 /// S3 / S4: what the scanned barcode turned out to be.
@@ -15,76 +16,85 @@ class ResultScreen extends StatelessWidget {
 
   void _undo(BuildContext context) {
     wallet.undoLast();
-    Navigator.of(context).popUntil((route) => route.isFirst);
+    _home(context);
   }
 
-  List<Widget> _content() => switch (result) {
-    VoltaResult(:final scan) => [
-      _StatusBanner(
-        icon: Icons.check,
-        color: AppColors.green,
-        background: AppColors.mint,
-        title: 'Volta container',
-        amount: '+${formatEuros(scan.depositCents)}',
-        caption:
-            'added to your wallet · now ${formatEuros(wallet.balanceCents)}',
-      ),
-      _ProductCard(
-        name: scan.product.name,
-        ean: scan.product.ean,
-        tags: [
-          _Tag(scan.product.material.label),
-          _Tag(formatLiters(scan.product.volumeLiters)),
-          const _Tag('Volta', icon: Icons.check),
-        ],
-      ),
-      const _NoteCard(
-        lead: 'Tip:',
-        text: 'return it whole, with the cap on and the barcode readable.',
-      ),
-    ],
-    NotVoltaResult(:final product) => [
-      const _StatusBanner(
-        icon: Icons.close,
-        color: AppColors.red,
-        background: AppColors.redSoft,
-        title: 'Not a Volta container',
-        caption: 'Nothing added to your wallet',
-      ),
-      _ProductCard(
-        name: product.name,
-        ean: product.ean,
-        tags: [
-          _Tag(
-            product.material.label,
-            warning: !isVoltaMaterial(product.material),
-          ),
-          _Tag(
-            formatLiters(product.volumeLiters),
-            warning: !isVoltaSize(product.volumeLiters),
-          ),
-        ],
-      ),
-      _NoteCard(lead: 'Why:', text: notVoltaReason(product)),
-    ],
-    UnknownProductResult(:final ean) => [
-      const _StatusBanner(
-        icon: Icons.question_mark,
-        color: AppColors.red,
-        background: AppColors.redSoft,
-        title: 'Product not found',
-        caption: 'Nothing added to your wallet',
-      ),
-      _ProductCard(name: 'Unknown product', ean: ean),
-      const _NoteCard(
-        lead: 'Why:',
-        text: "That isn't a valid barcode number. Check it and try again.",
-      ),
-    ],
-  };
+  /// Closes this result and the scanner underneath; the scan stays.
+  void _home(BuildContext context) =>
+      Navigator.of(context).popUntil((route) => route.isFirst);
+
+  List<Widget> _content(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final scheme = ColorScheme.of(context);
+    return switch (result) {
+      VoltaResult(:final scan) => [
+        _StatusBanner(
+          mood: TampinhaMood.happy,
+          color: scheme.onPrimaryContainer,
+          background: scheme.primaryContainer,
+          title: l.resultVoltaTitle,
+          amount: '+${formatEuros(scan.depositCents, l)}',
+          caption: l.resultAdded(formatEuros(wallet.balanceCents, l)),
+        ),
+        _ProductCard(
+          name: scan.product.name,
+          ean: scan.product.ean,
+          tags: [
+            _Tag(materialLabel(scan.product.material, l)),
+            _Tag(formatLiters(scan.product.volumeLiters, l)),
+            const _Tag('Volta', icon: Icons.check),
+          ],
+        ),
+        _NoteCard(lead: l.resultTipLead, text: l.resultTip),
+      ],
+      NotVoltaResult(:final product) => [
+        _StatusBanner(
+          mood: TampinhaMood.sad,
+          color: scheme.onErrorContainer,
+          background: scheme.errorContainer,
+          title: l.resultNotVoltaTitle,
+          caption: l.resultNothingAdded,
+        ),
+        _ProductCard(
+          name: product.name,
+          ean: product.ean,
+          tags: [
+            _Tag(
+              materialLabel(product.material, l),
+              warning: !isVoltaMaterial(product.material),
+            ),
+            _Tag(
+              formatLiters(product.volumeLiters, l),
+              warning: !isVoltaSize(product.volumeLiters),
+            ),
+          ],
+        ),
+        _NoteCard(
+          lead: l.resultWhyLead,
+          text: switch (notVoltaReason(product)) {
+            NotVoltaReason.carton => l.reasonCarton,
+            NotVoltaReason.noSymbol => l.reasonNoSymbol,
+            NotVoltaReason.general => l.reasonGeneral,
+          },
+        ),
+      ],
+      UnknownProductResult(:final ean) => [
+        _StatusBanner(
+          icon: Icons.question_mark,
+          color: scheme.onErrorContainer,
+          background: scheme.errorContainer,
+          title: l.productNotFound,
+          caption: l.resultNothingAdded,
+        ),
+        _ProductCard(name: l.resultUnknownProduct, ean: ean),
+        _NoteCard(lead: l.resultWhyLead, text: l.resultInvalidCode),
+      ],
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
     return Scaffold(
       body: SafeArea(
         child: Padding(
@@ -97,7 +107,7 @@ class ResultScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     spacing: 16,
-                    children: _content(),
+                    children: _content(context),
                   ),
                 ),
               ),
@@ -105,15 +115,26 @@ class ResultScreen extends StatelessWidget {
               // Back to the scanner, which is still open underneath.
               FilledButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text('Scan next'),
+                child: Text(l.scanNext),
               ),
-              if (result is VoltaResult) ...[
-                const SizedBox(height: 8),
-                TextButton(
-                  onPressed: () => _undo(context),
-                  child: const Text('Undo'),
-                ),
-              ],
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  if (result is VoltaResult)
+                    Expanded(
+                      child: TextButton(
+                        onPressed: () => _undo(context),
+                        child: Text(l.resultUndo),
+                      ),
+                    ),
+                  Expanded(
+                    child: TextButton(
+                      onPressed: () => _home(context),
+                      child: Text(l.resultBackToWallet),
+                    ),
+                  ),
+                ],
+              ),
             ],
           ),
         ),
@@ -124,7 +145,8 @@ class ResultScreen extends StatelessWidget {
 
 class _StatusBanner extends StatelessWidget {
   const _StatusBanner({
-    required this.icon,
+    this.icon,
+    this.mood,
     required this.color,
     required this.background,
     required this.title,
@@ -132,7 +154,9 @@ class _StatusBanner extends StatelessWidget {
     this.amount,
   });
 
-  final IconData icon;
+  /// Shown in a circle when there's no Tampinha pose for this result.
+  final IconData? icon;
+  final TampinhaMood? mood;
   final Color color;
   final Color background;
   final String title;
@@ -150,11 +174,28 @@ class _StatusBanner extends StatelessWidget {
       ),
       child: Column(
         children: [
-          CircleAvatar(
-            radius: 42,
-            backgroundColor: color,
-            child: Icon(icon, color: Colors.white, size: 44),
-          ),
+          if (mood case final mood?)
+            // In dark mode the banner is dark green like Tampinha's arms and
+            // cap; a light disc keeps the whole mascot visible.
+            Theme.of(context).brightness == Brightness.dark
+                ? DecoratedBox(
+                    // primaryFixed is a light mint in both modes.
+                    decoration: BoxDecoration(
+                      color: ColorScheme.of(context).primaryFixed,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Tampinha(mood, height: 120),
+                    ),
+                  )
+                : Tampinha(mood, height: 130)
+          else
+            CircleAvatar(
+              radius: 42,
+              backgroundColor: color,
+              child: Icon(icon, color: background, size: 44),
+            ),
           const SizedBox(height: 20),
           Text(
             title,
@@ -213,7 +254,9 @@ class _ProductCard extends StatelessWidget {
             const SizedBox(height: 2),
             Text(
               'EAN $ean',
-              style: textTheme.bodyLarge?.copyWith(color: AppColors.textMuted),
+              style: textTheme.bodyLarge?.copyWith(
+                color: ColorScheme.of(context).onSurfaceVariant,
+              ),
             ),
             if (tags.isNotEmpty) ...[
               const SizedBox(height: 12),
@@ -236,11 +279,12 @@ class _Tag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = warning ? AppColors.red : AppColors.green;
+    final scheme = ColorScheme.of(context);
+    final color = warning ? scheme.onErrorContainer : scheme.onPrimaryContainer;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
       decoration: BoxDecoration(
-        color: warning ? AppColors.redSoft : AppColors.mint,
+        color: warning ? scheme.errorContainer : scheme.primaryContainer,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
@@ -283,7 +327,9 @@ class _NoteCard extends StatelessWidget {
               TextSpan(text: text),
             ],
           ),
-          style: textTheme.bodyLarge?.copyWith(color: AppColors.textMuted),
+          style: textTheme.bodyLarge?.copyWith(
+            color: ColorScheme.of(context).onSurfaceVariant,
+          ),
         ),
       ),
     );

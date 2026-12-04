@@ -1,6 +1,7 @@
 import 'package:revolta/data/catalog.dart';
 import 'package:revolta/data/contributions.dart';
 import 'package:revolta/data/ean.dart';
+import 'package:revolta/data/open_food_facts.dart';
 import 'package:revolta/data/volta_rules.dart';
 import 'package:revolta/models/product.dart';
 import 'package:revolta/models/scan.dart';
@@ -13,20 +14,29 @@ class ScanService {
     required this.catalog,
     required this.contributions,
     required this.wallet,
+    this.suggest = lookupOpenFoodFacts,
   });
 
   final Catalog catalog;
   final Contributions contributions;
   final Wallet wallet;
 
+  /// Asks Open Food Facts about an unknown barcode, to pre-fill the form.
+  final Future<ProductSuggestion?> Function(String ean) suggest;
+
   /// Handles one barcode, read by the camera or typed by the user.
   Future<ScanResult> submit(String ean) async {
-    // Bad check digits never reach the shared database.
+    // The shared database has every product; the bundled file answers when
+    // it can't be reached. Bad check digits never reach the database.
     final product =
-        await catalog.lookup(ean) ??
-        (isValidEan(ean) ? await contributions.lookup(ean) : null);
-    if (product == null) return UnknownProductResult(ean);
-    return _credit(product);
+        (isValidEan(ean) ? await contributions.lookup(ean) : null) ??
+        await catalog.lookup(ean);
+    if (product != null) return _credit(product);
+    // Only codes the form will ask about; a bad check digit isn't looked up.
+    return UnknownProductResult(
+      ean,
+      isValidEan(ean) ? await suggest(ean) : null,
+    );
   }
 
   /// Saves a product the person described for everyone, then handles it

@@ -1,0 +1,10 @@
+# App icon: Tampinha ("Olá" pose). Regenerate with `dart run flutter_launcher_icons`
+# after changing assets/icon/*.png (rendered from lib/tampinha.dart).
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/icon/icon.png"
+  remove_alpha_ios: true
+  # Android 8+ adaptive icon: launchers crop it to their own shape.
+  adaptive_icon_background: "#DDF1E7" # AppColors.mint
+  adaptive_icon_foreground: "assets/icon/icon_foreground.png"

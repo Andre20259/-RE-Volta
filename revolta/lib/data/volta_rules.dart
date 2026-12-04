@@ -34,16 +34,17 @@ int describedDepositCents({
   return volta ? voltaDepositCents : 0;
 }
 
+/// Why a product isn't covered; the screen turns it into a sentence.
+enum NotVoltaReason { carton, noSymbol, general }
+
 /// Explains why [product] isn't covered, for the "not Volta" screen.
-String notVoltaReason(Product product) {
+NotVoltaReason notVoltaReason(Product product) {
   // TODO: say what failed (material or size) and which bin to use instead.
-  if (product.type == ContainerType.carton) {
-    return 'Volta only takes bottles and cans, not cartons.';
-  }
+  if (product.type == ContainerType.carton) return NotVoltaReason.carton;
   if (isVoltaMaterial(product.material) &&
       isVoltaSize(product.volumeLiters) &&
       product.hasVoltaSymbol == false) {
-    return "It doesn't show the Volta symbol, so Volta machines won't take it.";
+    return NotVoltaReason.noSymbol;
   }
-  return 'Volta only covers plastic bottles and metal cans up to 3 L.';
+  return NotVoltaReason.general;
 }

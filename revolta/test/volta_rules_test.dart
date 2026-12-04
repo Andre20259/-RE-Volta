@@ -56,23 +56,19 @@ void main() {
     expect(isVoltaSize(3.01), isFalse);
   });
 
-  test('a carton gets the carton sentence', () {
+  test('a carton gets the carton reason', () {
     expect(
       notVoltaReason(described(type: ContainerType.carton)),
-      'Volta only takes bottles and cans, not cartons.',
+      NotVoltaReason.carton,
     );
   });
 
-  test('no symbol gets the symbol sentence', () {
-    expect(
-      notVoltaReason(described()),
-      "It doesn't show the Volta symbol, so Volta machines won't take it.",
-    );
+  test('no symbol gets the symbol reason', () {
+    expect(notVoltaReason(described()), NotVoltaReason.noSymbol);
   });
 
-  test('glass, too big or a bundled product gets the general sentence', () {
-    const general =
-        'Volta only covers plastic bottles and metal cans up to 3 L.';
+  test('glass, too big or a bundled product gets the general reason', () {
+    const general = NotVoltaReason.general;
     expect(
       notVoltaReason(described(material: ContainerMaterial.glass)),
       general,

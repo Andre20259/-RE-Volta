@@ -8,6 +8,11 @@
 	<string>Revolta uses the camera to scan the barcode on bottles and cans.</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>pt</string>
+	</array>
 	<key>CFBundleDisplayName</key>
 	<string>Revolta</string>
 	<key>CFBundleExecutable</key>

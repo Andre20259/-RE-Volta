@@ -1,0 +1,38 @@
+# Files that must never reach GitHub. Build output, IDE and Android/iOS
+# local files are already covered by revolta/.gitignore and
+# revolta/android/.gitignore, revolta/ios/.gitignore (Flutter's defaults).
+
+# --- Secrets and keys --------------------------------------------------------
+# Firebase admin keys (revolta/tool/upload_products.py): full access to the
+# project. Keep them outside this repo anyway; these only catch common names.
+*firebase-adminsdk*.json
+*service-account*.json
+*service_account*.json
+# Environment files with tokens or passwords.
+.env
+.env.*
+# Signing keys and certificates (Android keystores are ignored by revolta/android).
+*.pem
+*.p8
+*.p12
+*.mobileprovision
+*.keystore
+*.jks
+key.properties
+
+# --- Tools -------------------------------------------------------------------
+# Claude Code settings and agents (local only).
+.claude/
+# Firebase CLI cache and logs.
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+# Python caches (revolta/tool/*.py).
+__pycache__/
+*.pyc
+
+# --- Operating system clutter ------------------------------------------------
+Thumbs.db
+desktop.ini
+.DS_Store

@@ -15,16 +15,28 @@ abstract final class AppColors {
   static const torch = Color(0xFFF5C542);
 }
 
-ThemeData buildTheme() {
-  final base = ThemeData(
-    colorScheme: ColorScheme.fromSeed(
-      seedColor: AppColors.green,
-      primary: AppColors.green,
-      error: AppColors.red,
-      surface: AppColors.background,
-    ),
-    scaffoldBackgroundColor: AppColors.background,
+/// Light mode pins the mock-up colours; dark mode takes every colour from the
+/// seed.
+ThemeData buildTheme([Brightness brightness = Brightness.light]) {
+  final seeded = ColorScheme.fromSeed(
+    seedColor: AppColors.green,
+    brightness: brightness,
   );
+  final light = brightness == Brightness.light;
+  final scheme = light
+      ? seeded.copyWith(
+          primary: AppColors.green,
+          primaryContainer: AppColors.mint,
+          onPrimaryContainer: AppColors.green,
+          error: AppColors.red,
+          errorContainer: AppColors.redSoft,
+          onErrorContainer: AppColors.red,
+          surface: AppColors.background,
+          outlineVariant: AppColors.border,
+          onSurfaceVariant: AppColors.textMuted,
+        )
+      : seeded;
+  final base = ThemeData(colorScheme: scheme);
   final buttonShape = RoundedRectangleBorder(
     borderRadius: BorderRadius.circular(16),
   );
@@ -36,13 +48,13 @@ ThemeData buildTheme() {
 
   return base.copyWith(
     cardTheme: CardThemeData(
-      color: Colors.white,
+      color: light ? Colors.white : scheme.surfaceContainerHigh,
       elevation: 0,
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: scheme.outlineVariant),
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(
@@ -56,7 +68,7 @@ ThemeData buildTheme() {
       style: OutlinedButton.styleFrom(
         minimumSize: const Size.fromHeight(52),
         shape: buttonShape,
-        side: const BorderSide(color: AppColors.green, width: 1.5),
+        side: BorderSide(color: scheme.primary, width: 1.5),
         textStyle: buttonText,
       ),
     ),

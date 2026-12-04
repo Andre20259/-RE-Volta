@@ -22,7 +22,10 @@ class NotVoltaResult extends ScanResult {
 
 /// No product matches the barcode.
 class UnknownProductResult extends ScanResult {
-  const UnknownProductResult(this.ean);
+  const UnknownProductResult(this.ean, [this.suggestion]);
 
   final String ean;
+
+  /// What Open Food Facts knows about it, to pre-fill the form; null if nothing.
+  final ProductSuggestion? suggestion;
 }

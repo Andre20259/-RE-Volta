@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "360099998423",
+    "project_id": "revolta-1ba59",
+    "storage_bucket": "revolta-1ba59.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:360099998423:android:76e452b8e3f04440ad5e92",
+        "android_client_info": {
+          "package_name": "pt.ulo.revolta"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "360099998423-o2ti3250lkk9jhprc4kekum0b6caucco.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "pt.ulo.revolta",
+            "certificate_hash": "83418620434d17e461ab9488d464824dc667fc48"
+          }
+        },
+        {
+          "client_id": "360099998423-bpcsrmdi3d5a72qht26lrf6h400lh4v4.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDrfYycENXgrilvmrfhu7BBp2pU6u2wv78"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "360099998423-bpcsrmdi3d5a72qht26lrf6h400lh4v4.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
