@@ -3,19 +3,55 @@ import 'package:flutter/material.dart';
 import 'package:revolta/data/volta_rules.dart';
 import 'package:revolta/l10n/app_localizations.dart';
 import 'package:revolta/models/scan_result.dart';
+import 'package:revolta/screens/coach_marks.dart';
+import 'package:revolta/state/settings.dart';
 import 'package:revolta/state/wallet.dart';
 import 'package:revolta/tampinha.dart';
 import 'package:revolta/utils/format.dart';
 
 /// S3 / S4: what the scanned barcode turned out to be.
-class ResultScreen extends StatelessWidget {
-  const ResultScreen({super.key, required this.result, required this.wallet});
+class ResultScreen extends StatefulWidget {
+  const ResultScreen({
+    super.key,
+    required this.result,
+    required this.wallet,
+    required this.settings,
+  });
 
   final ScanResult result;
   final Wallet wallet;
+  final Settings settings;
+
+  @override
+  State<ResultScreen> createState() => _ResultScreenState();
+}
+
+class _ResultScreenState extends State<ResultScreen> with CoachMarks {
+  final _bannerKey = GlobalKey();
+  final _undoKey = GlobalKey();
+  final _homeKey = GlobalKey();
+  final _whyKey = GlobalKey();
+
+  ScanResult get result => widget.result;
+
+  @override
+  Settings get settings => widget.settings;
+
+  @override
+  ({Tour tour, List<GlobalKey> keys})? nextTour() => switch (result) {
+    VoltaResult() when !settings.tourSeen(Tour.volta) => (
+      tour: Tour.volta,
+      keys: [_bannerKey, _undoKey, _homeKey],
+    ),
+    NotVoltaResult() when !settings.tourSeen(Tour.notVolta) => (
+      tour: Tour.notVolta,
+      keys: [_whyKey],
+    ),
+    _ => null,
+  };
 
   void _undo(BuildContext context) {
-    wallet.undoLast();
+    widget.wallet.undoLast();
     _home(context);
   }
 
@@ -28,13 +64,19 @@ class ResultScreen extends StatelessWidget {
     final scheme = ColorScheme.of(context);
     return switch (result) {
       VoltaResult(:final scan) => [
-        _StatusBanner(
-          mood: TampinhaMood.happy,
-          color: scheme.onPrimaryContainer,
-          background: scheme.primaryContainer,
-          title: l.resultVoltaTitle,
-          amount: '+${formatEuros(scan.depositCents, l)}',
-          caption: l.resultAdded(formatEuros(wallet.balanceCents, l)),
+        coachMark(
+          key: _bannerKey,
+          title: l.tourAddedTitle,
+          text: l.tourAddedBody,
+          radius: BorderRadius.circular(24),
+          child: _StatusBanner(
+            mood: TampinhaMood.happy,
+            color: scheme.onPrimaryContainer,
+            background: scheme.primaryContainer,
+            title: l.resultVoltaTitle,
+            amount: '+${formatEuros(scan.depositCents, l)}',
+            caption: l.resultAdded(formatEuros(widget.wallet.balanceCents, l)),
+          ),
         ),
         _ProductCard(
           name: scan.product.name,
@@ -69,13 +111,20 @@ class ResultScreen extends StatelessWidget {
             ),
           ],
         ),
-        _NoteCard(
-          lead: l.resultWhyLead,
-          text: switch (notVoltaReason(product)) {
-            NotVoltaReason.carton => l.reasonCarton,
-            NotVoltaReason.noSymbol => l.reasonNoSymbol,
-            NotVoltaReason.general => l.reasonGeneral,
-          },
+        coachMark(
+          key: _whyKey,
+          title: l.tourWhyTitle,
+          text: l.tourWhyBody,
+          last: true,
+          radius: BorderRadius.circular(18),
+          child: _NoteCard(
+            lead: l.resultWhyLead,
+            text: switch (notVoltaReason(product)) {
+              NotVoltaReason.carton => l.reasonCarton,
+              NotVoltaReason.noSymbol => l.reasonNoSymbol,
+              NotVoltaReason.general => l.reasonGeneral,
+            },
+          ),
         ),
       ],
       UnknownProductResult(:final ean) => [
@@ -95,47 +144,60 @@ class ResultScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    return Scaffold(
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 16,
-                    children: _content(context),
+    return backSkipsTour(
+      Scaffold(
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 16,
+                      children: _content(context),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 16),
-              // Back to the scanner, which is still open underneath.
-              FilledButton(
-                onPressed: () => Navigator.pop(context),
-                child: Text(l.scanNext),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  if (result is VoltaResult)
+                const SizedBox(height: 16),
+                // Back to the scanner, which is still open underneath.
+                FilledButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text(l.scanNext),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    if (result is VoltaResult)
+                      Expanded(
+                        child: coachMark(
+                          key: _undoKey,
+                          title: l.resultUndo,
+                          text: l.tourUndoBody,
+                          child: TextButton(
+                            onPressed: () => _undo(context),
+                            child: Text(l.resultUndo),
+                          ),
+                        ),
+                      ),
                     Expanded(
-                      child: TextButton(
-                        onPressed: () => _undo(context),
-                        child: Text(l.resultUndo),
+                      child: coachMark(
+                        key: _homeKey,
+                        title: l.resultBackToWallet,
+                        text: l.tourBackBody,
+                        last: true,
+                        child: TextButton(
+                          onPressed: () => _home(context),
+                          child: Text(l.resultBackToWallet),
+                        ),
                       ),
                     ),
-                  Expanded(
-                    child: TextButton(
-                      onPressed: () => _home(context),
-                      child: Text(l.resultBackToWallet),
-                    ),
-                  ),
-                ],
-              ),
-            ],
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -291,9 +353,12 @@ class _Tag extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         spacing: 4,
         children: [
-          Text(
-            label,
-            style: TextStyle(color: color, fontWeight: FontWeight.w600),
+          // Flexible: with very large text a long label wraps inside the pill.
+          Flexible(
+            child: Text(
+              label,
+              style: TextStyle(color: color, fontWeight: FontWeight.w600),
+            ),
           ),
           if (icon != null) Icon(icon, color: color, size: 16),
         ],

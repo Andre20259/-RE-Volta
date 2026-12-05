@@ -1,7 +1,13 @@
 {
   "@@locale": "en",
   "euros": "€{amount}",
-  "@euros": {"placeholders": {"amount": {"type": "String"}}},
+  "@euros": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "scanNext": "Scan next",
   "productNotFound": "Product not found",
   "yes": "Yes",
@@ -9,9 +15,24 @@
   "walletTitle": "My Volta wallet",
   "walletBalanceLabel": "Volta deposits you can get back",
   "walletContainersEach": "{count, plural, =1{1 container} other{{count} containers}} · {deposit} each",
-  "@walletContainersEach": {"placeholders": {"count": {"type": "int"}, "deposit": {"type": "String"}}},
+  "@walletContainersEach": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "deposit": {
+        "type": "String"
+      }
+    }
+  },
   "walletReturnedAllTime": "{amount} returned all time",
-  "@walletReturnedAllTime": {"placeholders": {"amount": {"type": "String"}}},
+  "@walletReturnedAllTime": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "walletReturnedButton": "I returned them",
   "walletLastScanned": "LAST SCANNED",
   "walletEmpty": "Nothing scanned yet. Scan your first bottle or can to start.",
@@ -19,27 +40,66 @@
   "walletScanButton": "Scan a container",
   "removeTitle": "Remove this container?",
   "removeBody": "{name} (+{amount}) comes off your wallet. Do this if it got damaged or lost and a Volta machine won't take it.",
-  "@removeBody": {"placeholders": {"name": {"type": "String"}, "amount": {"type": "String"}}},
+  "@removeBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "removeKeep": "Keep",
   "removeConfirm": "Remove",
   "returnedTitle": "Returned your containers?",
   "returnedBody": "Only once a Volta machine has taken them. Your {balance} moves to \"returned all time\" and your wallet starts again at {zero}. The containers stay in your history.",
-  "@returnedBody": {"placeholders": {"balance": {"type": "String"}, "zero": {"type": "String"}}},
+  "@returnedBody": {
+    "placeholders": {
+      "balance": {
+        "type": "String"
+      },
+      "zero": {
+        "type": "String"
+      }
+    }
+  },
   "returnedNotYet": "Not yet",
   "returnedYes": "Yes, I returned them",
   "historyTitle": "History",
   "historyEmpty": "Nothing scanned yet. Your containers stay here after you return them.",
   "historySummary": "{count, plural, =1{1 container} other{{count} containers}} scanned · {amount} in deposits",
-  "@historySummary": {"placeholders": {"count": {"type": "int"}, "amount": {"type": "String"}}},
+  "@historySummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "historyContainers": "{count, plural, =1{1 container} other{{count} containers}}",
-  "@historyContainers": {"placeholders": {"count": {"type": "int"}}},
+  "@historyContainers": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "historyMostConsumed": "MOST CONSUMED",
   "historyAllScans": "ALL SCANS",
   "historyAtHome": "at home",
   "historyReturned": "returned",
   "resultVoltaTitle": "Volta container",
   "resultAdded": "added to your wallet · now {balance}",
-  "@resultAdded": {"placeholders": {"balance": {"type": "String"}}},
+  "@resultAdded": {
+    "placeholders": {
+      "balance": {
+        "type": "String"
+      }
+    }
+  },
   "resultTipLead": "Tip:",
   "resultTip": "return it whole, with the cap on and the barcode readable.",
   "resultNotVoltaTitle": "Not a Volta container",
@@ -86,7 +146,13 @@
   "materialGlassShort": "glass",
   "materialOtherShort": "other",
   "scanTimeToday": "Today, {time}",
-  "@scanTimeToday": {"placeholders": {"time": {"type": "String"}}},
+  "@scanTimeToday": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "scanTimeYesterday": "Yesterday",
   "settingsTitle": "Settings",
   "settingsLanguage": "LANGUAGE",
@@ -106,9 +172,63 @@
   "accountChooseTitle": "Which wallet do you want to keep?",
   "accountChooseBody": "This phone and your account have different wallets. The one you keep replaces the other, with its history and settings.",
   "accountChooseAccount": "Account: {balance} at home · {returned} returned",
-  "@accountChooseAccount": {"placeholders": {"balance": {"type": "String"}, "returned": {"type": "String"}}},
+  "@accountChooseAccount": {
+    "placeholders": {
+      "balance": {
+        "type": "String"
+      },
+      "returned": {
+        "type": "String"
+      }
+    }
+  },
   "accountChoosePhone": "This phone: {balance} at home · {returned} returned",
-  "@accountChoosePhone": {"placeholders": {"balance": {"type": "String"}, "returned": {"type": "String"}}},
+  "@accountChoosePhone": {
+    "placeholders": {
+      "balance": {
+        "type": "String"
+      },
+      "returned": {
+        "type": "String"
+      }
+    }
+  },
   "accountUseAccount": "Use my account's wallet",
-  "accountKeepPhone": "Keep this phone's wallet"
+  "accountKeepPhone": "Keep this phone's wallet",
+  "settingsHowItWorks": "How the app works",
+  "tourNext": "Next",
+  "tourSkip": "Skip",
+  "tourDone": "Done",
+  "tourBalanceTitle": "Money waiting at home",
+  "tourBalanceBody": "Each Volta bottle or can you scan adds its {deposit} deposit here. You get it back when a Volta machine takes the container.",
+  "@tourBalanceBody": {
+    "placeholders": {
+      "deposit": {
+        "type": "String"
+      }
+    }
+  },
+  "tourLastScannedTitle": "Last scanned",
+  "tourLastScannedBody": "The containers you scanned and haven't returned yet are listed here.",
+  "tourScanBody": "Opens the camera to read the barcode of a bottle or can and tell you if it's Volta.",
+  "tourSettingsBody": "Language, light or dark theme, an optional Google backup, and this guide again.",
+  "tourRemoveTitle": "Damaged or lost?",
+  "tourRemoveBody": "Swipe a container left, or long-press it, to take it off your wallet.",
+  "tourReturnedBody": "Tap this once a Volta machine has taken your containers. The balance moves to your all-time returned total.",
+  "tourHistoryBody": "Every container you've scanned, returned or not, and the drinks you have most.",
+  "tourFrameTitle": "Line up the barcode",
+  "tourFrameBody": "Hold the bars inside the frame. They're read on their own, with no button to press.",
+  "tourTypeCodeBody": "Won't read? Type the number printed under the bars.",
+  "tourFlashTitle": "Flash",
+  "tourFlashBody": "Too dark to read the barcode? Turn the flash on here.",
+  "tourAddedTitle": "Added to your wallet",
+  "tourAddedBody": "It's a Volta container, so its deposit is already in your wallet.",
+  "tourUndoBody": "Scanned it by mistake? Undo takes it back out of your wallet.",
+  "tourBackBody": "Keeps it in your wallet and takes you back there.",
+  "tourWhyTitle": "Why not?",
+  "tourWhyBody": "This says why it doesn't count. Nothing was added to your wallet.",
+  "tourPrefilledTitle": "Filled in for you",
+  "tourPrefilledBody": "Open Food Facts filled in what it knows about this product. Check each answer.",
+  "tourSymbolBody": "Look for it on the label. Without the symbol, it isn't Volta.",
+  "tourAddBody": "Shares it with everyone using the app, then tells you if it's Volta."
 }

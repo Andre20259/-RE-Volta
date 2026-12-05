@@ -79,11 +79,10 @@ class AccountSync extends ChangeNotifier {
   /// (dialog dismissed) = sign out again and return cancelled. Never throws.
   /// A second call while one runs gets the first one's result.
   Future<SignInResult> signIn({
-    required Future<bool?> Function(Wallet account, Wallet phone)
-    chooseAccount,
-  }) => _signingIn ??= _signIn(
-    chooseAccount,
-  ).whenComplete(() => _signingIn = null);
+    required Future<bool?> Function(Wallet account, Wallet phone) chooseAccount,
+  }) =>
+      _signingIn ??= _signIn(chooseAccount)
+          .whenComplete(() => _signingIn = null);
 
   Future<SignInResult> _signIn(
     Future<bool?> Function(Wallet account, Wallet phone) chooseAccount,

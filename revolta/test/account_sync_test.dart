@@ -72,7 +72,11 @@ Future<({Wallet wallet, Settings settings, AccountSync sync})> phone(
   scans?.call(wallet);
   final settings = Settings();
   await settings.load();
-  final sync = AccountSync(account: account, wallet: wallet, settings: settings);
+  final sync = AccountSync(
+    account: account,
+    wallet: wallet,
+    settings: settings,
+  );
   if (start) await sync.start();
   return (wallet: wallet, settings: settings, sync: sync);
 }
@@ -194,15 +198,18 @@ void main() {
       expect(restarted.toJsonString(), backup['wallet']);
     });
 
-    test('a backup without updatedAt still marks the phone reconciled', () async {
-      final account = MemoryAccount(
-        backup: {'wallet': accountWallet().toJsonString()},
-      );
-      final p = await phone(account);
-      await p.sync.signIn(chooseAccount: neverAsked);
-      expect(p.wallet.balanceCents, 60);
-      expect(await savedUpdatedAt(), 0);
-    });
+    test(
+      'a backup without updatedAt still marks the phone reconciled',
+      () async {
+        final account = MemoryAccount(
+          backup: {'wallet': accountWallet().toJsonString()},
+        );
+        final p = await phone(account);
+        await p.sync.signIn(chooseAccount: neverAsked);
+        expect(p.wallet.balanceCents, 60);
+        expect(await savedUpdatedAt(), 0);
+      },
+    );
 
     test('overlapping sign-ins run the flow once', () async {
       final account = SlowAccount();
@@ -223,44 +230,47 @@ void main() {
       expect(account.reads, 2);
     });
 
-    test('the app dying during sign-in never costs the phone\'s wallet', () async {
-      // A key left from an earlier sign-in must not count either.
-      final account = MemoryAccount(
-        backup: backupOf(accountWallet(), updatedAt: 2000),
-      );
-      final p = await phone(
-        account,
-        saved: {'backupUpdatedAt': 500},
-        scans: phoneWallet,
-      );
-      final before = p.wallet.toJsonString();
-      // The which-wallet dialog stays open: Firebase is signed in, nothing
-      // reconciled yet. Then the app is killed.
-      unawaited(
-        p.sync.signIn(chooseAccount: (_, _) => Completer<bool?>().future),
-      );
-      await pumpEventQueue();
-      expect(account.email, isNotNull);
+    test(
+      'the app dying during sign-in never costs the phone\'s wallet',
+      () async {
+        // A key left from an earlier sign-in must not count either.
+        final account = MemoryAccount(
+          backup: backupOf(accountWallet(), updatedAt: 2000),
+        );
+        final p = await phone(
+          account,
+          saved: {'backupUpdatedAt': 500},
+          scans: phoneWallet,
+        );
+        final before = p.wallet.toJsonString();
+        // The which-wallet dialog stays open: Firebase is signed in, nothing
+        // reconciled yet. Then the app is killed.
+        unawaited(
+          p.sync.signIn(chooseAccount: (_, _) => Completer<bool?>().future),
+        );
+        await pumpEventQueue();
+        expect(account.email, isNotNull);
 
-      final wallet = Wallet();
-      await wallet.load();
-      final settings = Settings();
-      await settings.load();
-      final restarted = AccountSync(
-        account: account,
-        wallet: wallet,
-        settings: settings,
-      );
-      await restarted.start();
-      expect(wallet.toJsonString(), before);
-      expect(wallet.returnedCents, 70);
-      expect(settings.themeMode, ThemeMode.system);
-      expect(account.email, isNull);
-      expect(restarted.email, isNull);
-      expect(account.writes, 0);
-      wallet.add(scanOf(bottle));
-      expect(account.writes, 0);
-    });
+        final wallet = Wallet();
+        await wallet.load();
+        final settings = Settings();
+        await settings.load();
+        final restarted = AccountSync(
+          account: account,
+          wallet: wallet,
+          settings: settings,
+        );
+        await restarted.start();
+        expect(wallet.toJsonString(), before);
+        expect(wallet.returnedCents, 70);
+        expect(settings.themeMode, ThemeMode.system);
+        expect(account.email, isNull);
+        expect(restarted.email, isNull);
+        expect(account.writes, 0);
+        wallet.add(scanOf(bottle));
+        expect(account.writes, 0);
+      },
+    );
 
     test('the same wallet on both sides isn\'t asked about', () async {
       final account = MemoryAccount(backup: backupOf(phoneWallet(Wallet())));
@@ -355,48 +365,54 @@ void main() {
     });
   });
 
-  test('while signed in every change writes once, no-ops write nothing', () async {
-    final account = MemoryAccount();
-    final p = await phone(account);
-    await p.sync.signIn(chooseAccount: neverAsked);
-    var writes = account.writes;
-    var updatedAt = account.backup!['updatedAt'] as int;
-    void expectOneWrite(String what) {
-      expect(account.writes, writes + 1, reason: what);
-      final at = account.backup!['updatedAt'] as int;
-      expect(at, greaterThanOrEqualTo(updatedAt), reason: what);
-      expect(account.backup!['wallet'], p.wallet.toJsonString());
-      writes = account.writes;
-      updatedAt = at;
-    }
+  test(
+    'while signed in every change writes once, no-ops write nothing',
+    () async {
+      final account = MemoryAccount();
+      final p = await phone(account);
+      await p.sync.signIn(chooseAccount: neverAsked);
+      var writes = account.writes;
+      var updatedAt = account.backup!['updatedAt'] as int;
+      void expectOneWrite(String what) {
+        expect(account.writes, writes + 1, reason: what);
+        final at = account.backup!['updatedAt'] as int;
+        expect(at, greaterThanOrEqualTo(updatedAt), reason: what);
+        expect(account.backup!['wallet'], p.wallet.toJsonString());
+        writes = account.writes;
+        updatedAt = at;
+      }
 
-    p.wallet.add(scanOf(bottle));
-    expectOneWrite('add');
-    p.wallet.add(scanOf(sixPack));
-    expectOneWrite('add');
-    p.wallet.undoLast();
-    expectOneWrite('undoLast');
-    p.wallet.remove(p.wallet.scans.single);
-    expectOneWrite('remove');
-    p.wallet.add(scanOf(sixPack));
-    expectOneWrite('add');
-    p.wallet.reset();
-    expectOneWrite('reset');
-    expect(returnedIn(account.backup), 60);
-    p.settings.setThemeMode(ThemeMode.dark);
-    expectOneWrite('setThemeMode');
-    expect(account.backup!['themeMode'], 'dark');
-    p.settings.setLocale(const Locale('en'));
-    expectOneWrite('setLocale');
-    expect(account.backup!['languageCode'], 'en');
-    expect(await savedUpdatedAt(), updatedAt);
+      p.wallet.add(scanOf(bottle));
+      expectOneWrite('add');
+      p.wallet.add(scanOf(sixPack));
+      expectOneWrite('add');
+      p.wallet.undoLast();
+      expectOneWrite('undoLast');
+      p.wallet.remove(p.wallet.scans.single);
+      expectOneWrite('remove');
+      p.wallet.add(scanOf(sixPack));
+      expectOneWrite('add');
+      p.wallet.reset();
+      expectOneWrite('reset');
+      expect(returnedIn(account.backup), 60);
+      p.settings.setThemeMode(ThemeMode.dark);
+      expectOneWrite('setThemeMode');
+      expect(account.backup!['themeMode'], 'dark');
+      p.settings.setLocale(const Locale('en'));
+      expectOneWrite('setLocale');
+      expect(account.backup!['languageCode'], 'en');
+      expect(await savedUpdatedAt(), updatedAt);
 
-    p.wallet
-      ..undoLast() // nothing at home
-      ..reset()
-      ..reset();
-    expect(account.writes, writes);
-  });
+      p.wallet
+        ..undoLast() // nothing at home
+        ..reset()
+        ..reset();
+      p.settings
+        ..markTourSeen(Tour.wallet)
+        ..resetTours();
+      expect(account.writes, writes);
+    },
+  );
 
   test('signing out keeps everything and stops backing up', () async {
     final account = MemoryAccount();
@@ -476,16 +492,19 @@ void main() {
       expect(p.wallet.balanceCents, 10);
     });
 
-    test('no backup (deleted in the console): the phone\'s is uploaded', () async {
-      final account = MemoryAccount(email: 'me@example.com');
-      final p = await phone(
-        account,
-        saved: {'backupUpdatedAt': 1000},
-        scans: phoneWallet,
-      );
-      expect(account.writes, 1);
-      expect(account.backup!['wallet'], p.wallet.toJsonString());
-    });
+    test(
+      'no backup (deleted in the console): the phone\'s is uploaded',
+      () async {
+        final account = MemoryAccount(email: 'me@example.com');
+        final p = await phone(
+          account,
+          saved: {'backupUpdatedAt': 1000},
+          scans: phoneWallet,
+        );
+        expect(account.writes, 1);
+        expect(account.backup!['wallet'], p.wallet.toJsonString());
+      },
+    );
 
     test('unreachable keeps the phone\'s copy without throwing', () async {
       final account = MemoryAccount(

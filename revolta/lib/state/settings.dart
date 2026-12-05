@@ -1,14 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// The language and theme picked in Settings. Kept on the device once [load]
-/// has run; before that changes only live in memory.
+/// The coach-mark tours, each shown once per phone. Saved as `'<name>TourSeen'`
+/// ('walletTourSeen', 'walletScansTourSeen', 'scannerTourSeen',
+/// 'voltaTourSeen', 'notVoltaTourSeen', 'formTourSeen').
+enum Tour { wallet, walletScans, scanner, volta, notVolta, form }
+
+/// The language and theme picked in Settings, and which coach-mark tours were
+/// seen. Kept on the device once [load] has run; before that changes only live
+/// in memory. The tour flags stay on this phone: not in [toJson].
 class Settings extends ChangeNotifier {
   static const _themeKey = 'themeMode';
   static const _languageKey = 'languageCode';
 
   ThemeMode _themeMode = ThemeMode.system;
   Locale? _locale;
+  Set<Tour> _toursSeen = Tour.values.toSet();
   SharedPreferences? _prefs;
 
   /// [ThemeMode.system] until the person picks light or dark.
@@ -16,6 +23,30 @@ class Settings extends ChangeNotifier {
 
   /// null follows the phone; otherwise Locale('en') or Locale('pt').
   Locale? get locale => _locale;
+
+  static String _tourKey(Tour tour) => '${tour.name}TourSeen';
+
+  /// True once [tour] was finished or skipped on this phone. True for every tour
+  /// before load() and when storage can't be opened (better skipped than shown
+  /// on every launch). After load(), only a saved bool true counts.
+  bool tourSeen(Tour tour) => _toursSeen.contains(tour);
+
+  /// Sets it, and saves `'<name>TourSeen'` = true if load() has run.
+  /// No notifyListeners: per-phone, and AccountSync backs up on every notify.
+  /// Calling it twice is harmless.
+  void markTourSeen(Tour tour) {
+    _toursSeen.add(tour);
+    _prefs?.setBool(_tourKey(tour), true);
+  }
+
+  /// Makes every tour due again (How the app works). Removes the saved keys if
+  /// load() has run. No notifyListeners.
+  void resetTours() {
+    _toursSeen.clear();
+    for (final tour in Tour.values) {
+      _prefs?.remove(_tourKey(tour));
+    }
+  }
 
   /// Reads the saved choices. Missing, unknown or wrong-typed values fall back
   /// to following the phone.
@@ -31,6 +62,10 @@ class Settings extends ChangeNotifier {
     // get, not getString: a value of the wrong type must not throw.
     _themeMode = _themeFrom(prefs.get(_themeKey));
     _locale = _localeFrom(prefs.get(_languageKey));
+    _toursSeen = {
+      for (final tour in Tour.values)
+        if (prefs.get(_tourKey(tour)) == true) tour,
+    };
     notifyListeners();
   }
 

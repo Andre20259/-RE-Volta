@@ -697,6 +697,180 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Keep this phone\'s wallet'**
   String get accountKeepPhone;
+
+  /// No description provided for @settingsHowItWorks.
+  ///
+  /// In en, this message translates to:
+  /// **'How the app works'**
+  String get settingsHowItWorks;
+
+  /// No description provided for @tourNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get tourNext;
+
+  /// No description provided for @tourSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get tourSkip;
+
+  /// No description provided for @tourDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get tourDone;
+
+  /// No description provided for @tourBalanceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Money waiting at home'**
+  String get tourBalanceTitle;
+
+  /// No description provided for @tourBalanceBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Each Volta bottle or can you scan adds its {deposit} deposit here. You get it back when a Volta machine takes the container.'**
+  String tourBalanceBody(String deposit);
+
+  /// No description provided for @tourLastScannedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Last scanned'**
+  String get tourLastScannedTitle;
+
+  /// No description provided for @tourLastScannedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The containers you scanned and haven\'t returned yet are listed here.'**
+  String get tourLastScannedBody;
+
+  /// No description provided for @tourScanBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens the camera to read the barcode of a bottle or can and tell you if it\'s Volta.'**
+  String get tourScanBody;
+
+  /// No description provided for @tourSettingsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Language, light or dark theme, an optional Google backup, and this guide again.'**
+  String get tourSettingsBody;
+
+  /// No description provided for @tourRemoveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Damaged or lost?'**
+  String get tourRemoveTitle;
+
+  /// No description provided for @tourRemoveBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe a container left, or long-press it, to take it off your wallet.'**
+  String get tourRemoveBody;
+
+  /// No description provided for @tourReturnedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap this once a Volta machine has taken your containers. The balance moves to your all-time returned total.'**
+  String get tourReturnedBody;
+
+  /// No description provided for @tourHistoryBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Every container you\'ve scanned, returned or not, and the drinks you have most.'**
+  String get tourHistoryBody;
+
+  /// No description provided for @tourFrameTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Line up the barcode'**
+  String get tourFrameTitle;
+
+  /// No description provided for @tourFrameBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold the bars inside the frame. They\'re read on their own, with no button to press.'**
+  String get tourFrameBody;
+
+  /// No description provided for @tourTypeCodeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Won\'t read? Type the number printed under the bars.'**
+  String get tourTypeCodeBody;
+
+  /// No description provided for @tourFlashTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Flash'**
+  String get tourFlashTitle;
+
+  /// No description provided for @tourFlashBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Too dark to read the barcode? Turn the flash on here.'**
+  String get tourFlashBody;
+
+  /// No description provided for @tourAddedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to your wallet'**
+  String get tourAddedTitle;
+
+  /// No description provided for @tourAddedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It\'s a Volta container, so its deposit is already in your wallet.'**
+  String get tourAddedBody;
+
+  /// No description provided for @tourUndoBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Scanned it by mistake? Undo takes it back out of your wallet.'**
+  String get tourUndoBody;
+
+  /// No description provided for @tourBackBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeps it in your wallet and takes you back there.'**
+  String get tourBackBody;
+
+  /// No description provided for @tourWhyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Why not?'**
+  String get tourWhyTitle;
+
+  /// No description provided for @tourWhyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This says why it doesn\'t count. Nothing was added to your wallet.'**
+  String get tourWhyBody;
+
+  /// No description provided for @tourPrefilledTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Filled in for you'**
+  String get tourPrefilledTitle;
+
+  /// No description provided for @tourPrefilledBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Food Facts filled in what it knows about this product. Check each answer.'**
+  String get tourPrefilledBody;
+
+  /// No description provided for @tourSymbolBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Look for it on the label. Without the symbol, it isn\'t Volta.'**
+  String get tourSymbolBody;
+
+  /// No description provided for @tourAddBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Shares it with everyone using the app, then tells you if it\'s Volta.'**
+  String get tourAddBody;
 }
 
 class _AppLocalizationsDelegate

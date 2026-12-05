@@ -366,4 +366,108 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get accountKeepPhone => 'Manter a deste telemóvel';
+
+  @override
+  String get settingsHowItWorks => 'Como funciona a app';
+
+  @override
+  String get tourNext => 'Seguinte';
+
+  @override
+  String get tourSkip => 'Saltar';
+
+  @override
+  String get tourDone => 'Concluir';
+
+  @override
+  String get tourBalanceTitle => 'Dinheiro à tua espera em casa';
+
+  @override
+  String tourBalanceBody(String deposit) {
+    return 'Cada garrafa ou lata Volta que leres junta aqui o seu depósito de $deposit. Recebes esse dinheiro quando uma máquina Volta aceitar a embalagem.';
+  }
+
+  @override
+  String get tourLastScannedTitle => 'Últimas leituras';
+
+  @override
+  String get tourLastScannedBody =>
+      'Aqui ficam as embalagens que leste e ainda não devolveste.';
+
+  @override
+  String get tourScanBody =>
+      'Abre a câmara para ler o código de barras de uma garrafa ou lata e dizer-te se é Volta.';
+
+  @override
+  String get tourSettingsBody =>
+      'Idioma, tema claro ou escuro, uma cópia de segurança opcional na conta Google e este guia outra vez.';
+
+  @override
+  String get tourRemoveTitle => 'Estragou-se ou perdeu-se?';
+
+  @override
+  String get tourRemoveBody =>
+      'Desliza uma embalagem para a esquerda, ou mantém-na premida, para a tirares da carteira.';
+
+  @override
+  String get tourReturnedBody =>
+      'Toca aqui depois de uma máquina Volta aceitar as tuas embalagens. O saldo passa para o total devolvido.';
+
+  @override
+  String get tourHistoryBody =>
+      'Todas as embalagens que leste, devolvidas ou não, e as bebidas que mais consomes.';
+
+  @override
+  String get tourFrameTitle => 'Alinha o código de barras';
+
+  @override
+  String get tourFrameBody =>
+      'Põe as barras dentro da moldura. São lidas sozinhas, não tens de carregar em nada.';
+
+  @override
+  String get tourTypeCodeBody =>
+      'Não lê? Escreve o número impresso por baixo das barras.';
+
+  @override
+  String get tourFlashTitle => 'Lanterna';
+
+  @override
+  String get tourFlashBody =>
+      'Está demasiado escuro para ler o código? Liga aqui a lanterna.';
+
+  @override
+  String get tourAddedTitle => 'Adicionada à tua carteira';
+
+  @override
+  String get tourAddedBody =>
+      'É uma embalagem Volta, por isso o depósito já está na tua carteira.';
+
+  @override
+  String get tourUndoBody =>
+      'Leste-a por engano? Anular retira-a da tua carteira.';
+
+  @override
+  String get tourBackBody => 'Fica na tua carteira e voltas para lá.';
+
+  @override
+  String get tourWhyTitle => 'Porque não?';
+
+  @override
+  String get tourWhyBody =>
+      'Aqui vês porque não conta. Nada foi adicionado à tua carteira.';
+
+  @override
+  String get tourPrefilledTitle => 'Já preenchido';
+
+  @override
+  String get tourPrefilledBody =>
+      'O Open Food Facts preencheu o que sabe sobre este produto. Confirma cada resposta.';
+
+  @override
+  String get tourSymbolBody =>
+      'Procura-o no rótulo. Sem o símbolo, não é Volta.';
+
+  @override
+  String get tourAddBody =>
+      'Partilha-o com todos os que usam a app e diz-te se é Volta.';
 }

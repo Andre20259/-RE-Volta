@@ -37,6 +37,17 @@ class SettingsScreen extends StatelessWidget {
             bottom: 20 + MediaQuery.paddingOf(context).bottom,
           ),
           children: [
+            // First, so it shows without scrolling and needs no section.
+            ListTile(
+              leading: const Icon(Icons.help_outline),
+              title: Text(l.settingsHowItWorks),
+              // The wallet starts its tour once Settings has closed.
+              // popUntil, not pop: a second tap must not close the wallet.
+              onTap: () {
+                settings.resetTours();
+                Navigator.popUntil(context, (route) => route.isFirst);
+              },
+            ),
             section(l.settingsLanguage),
             RadioGroup<Locale?>(
               groupValue: settings.locale,

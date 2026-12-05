@@ -4,6 +4,7 @@ import 'package:revolta/data/scan_service.dart';
 import 'package:revolta/data/volta_rules.dart';
 import 'package:revolta/l10n/app_localizations.dart';
 import 'package:revolta/models/scan.dart';
+import 'package:revolta/screens/coach_marks.dart';
 import 'package:revolta/screens/history_screen.dart';
 import 'package:revolta/screens/scanner_screen.dart';
 import 'package:revolta/screens/settings_screen.dart';
@@ -15,7 +16,7 @@ import 'package:revolta/theme.dart';
 import 'package:revolta/utils/format.dart';
 
 /// S1: balance, last scanned containers and the scan button.
-class WalletScreen extends StatelessWidget {
+class WalletScreen extends StatefulWidget {
   const WalletScreen({
     super.key,
     required this.wallet,
@@ -29,10 +30,63 @@ class WalletScreen extends StatelessWidget {
   final Settings settings;
   final AccountSync sync;
 
+  @override
+  State<WalletScreen> createState() => _WalletScreenState();
+}
+
+class _WalletScreenState extends State<WalletScreen> with CoachMarks {
+  final _balanceKey = GlobalKey();
+  final _recentKey = GlobalKey();
+  final _scanKey = GlobalKey();
+  final _settingsKey = GlobalKey();
+  final _firstScanKey = GlobalKey();
+  final _returnedKey = GlobalKey();
+  final _historyKey = GlobalKey();
+
+  Wallet get wallet => widget.wallet;
+
+  @override
+  Settings get settings => widget.settings;
+
+  @override
+  ({Tour tour, List<GlobalKey> keys})? nextTour() {
+    if (!settings.tourSeen(Tour.wallet)) {
+      return (
+        tour: Tour.wallet,
+        keys: [_balanceKey, _recentKey, _scanKey, _settingsKey],
+      );
+    }
+    // Only with something at home to remove, return and look back on.
+    if (!settings.tourSeen(Tour.walletScans) && wallet.scans.isNotEmpty) {
+      return (
+        tour: Tour.walletScans,
+        keys: [_firstScanKey, _returnedKey, _historyKey],
+      );
+    }
+    return null;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    // The first scan makes the second wallet tour due.
+    wallet.addListener(checkTours);
+  }
+
+  @override
+  void dispose() {
+    wallet.removeListener(checkTours);
+    super.dispose();
+  }
+
   void _openScanner(BuildContext context) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => ScannerScreen(scanService: scanService, wallet: wallet),
+        builder: (_) => ScannerScreen(
+          scanService: widget.scanService,
+          wallet: wallet,
+          settings: settings,
+        ),
       ),
     );
   }
@@ -43,12 +97,14 @@ class WalletScreen extends StatelessWidget {
     );
   }
 
-  void _openSettings(BuildContext context) {
-    Navigator.of(context).push(
+  Future<void> _openSettings(BuildContext context) async {
+    await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => SettingsScreen(settings: settings, sync: sync),
+        builder: (_) => SettingsScreen(settings: settings, sync: widget.sync),
       ),
     );
+    // How the app works makes the tours due again and closes Settings.
+    if (mounted) checkTours();
   }
 
   /// Takes one container off the wallet (damaged, lost: it won't be
@@ -111,55 +167,106 @@ class WalletScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    return Scaffold(
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-          child: ListenableBuilder(
-            listenable: wallet,
-            builder: (context, _) => Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Scrolls as one page so small screens and big fonts fit.
-                Expanded(
-                  child: SingleChildScrollView(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _Header(onSettings: () => _openSettings(context)),
-                        const SizedBox(height: 20),
-                        _BalanceCard(
-                          balanceCents: wallet.balanceCents,
-                          containerCount: wallet.containerCount,
-                          returnedCents: wallet.returnedCents,
-                          onReturned: wallet.scans.isEmpty
-                              ? null
-                              : () => _confirmReturned(context),
-                        ),
-                        const SizedBox(height: 16),
-                        _RecentScans(
-                          scans: wallet.scans,
-                          onRemove: (scan) => _confirmRemove(context, scan),
-                        ),
-                        if (wallet.history.isNotEmpty) ...[
-                          const SizedBox(height: 8),
-                          TextButton.icon(
-                            onPressed: () => _openHistory(context),
-                            icon: const Icon(Icons.bar_chart),
-                            label: Text(l.walletHistoryButton),
+    return backSkipsTour(
+      Scaffold(
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+            child: ListenableBuilder(
+              listenable: wallet,
+              builder: (context, _) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Scrolls as one page so small screens and big fonts fit.
+                  Expanded(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _Header(
+                            onSettings: () => _openSettings(context),
+                            markSettings: (button) => coachMark(
+                              key: _settingsKey,
+                              title: l.settingsTitle,
+                              text: l.tourSettingsBody,
+                              last: true,
+                              radius: BorderRadius.circular(24),
+                              child: button,
+                            ),
                           ),
+                          const SizedBox(height: 20),
+                          coachMark(
+                            key: _balanceKey,
+                            title: l.tourBalanceTitle,
+                            text: l.tourBalanceBody(
+                              formatEuros(voltaDepositCents, l),
+                            ),
+                            radius: BorderRadius.circular(20),
+                            child: _BalanceCard(
+                              balanceCents: wallet.balanceCents,
+                              containerCount: wallet.containerCount,
+                              returnedCents: wallet.returnedCents,
+                              onReturned: wallet.scans.isEmpty
+                                  ? null
+                                  : () => _confirmReturned(context),
+                              markReturned: (button) => coachMark(
+                                key: _returnedKey,
+                                title: l.walletReturnedButton,
+                                text: l.tourReturnedBody,
+                                radius: BorderRadius.circular(16),
+                                child: button,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          coachMark(
+                            key: _recentKey,
+                            title: l.tourLastScannedTitle,
+                            text: l.tourLastScannedBody,
+                            radius: BorderRadius.circular(18),
+                            child: _RecentScans(
+                              scans: wallet.scans,
+                              onRemove: (scan) => _confirmRemove(context, scan),
+                              markFirst: (row) => coachMark(
+                                key: _firstScanKey,
+                                title: l.tourRemoveTitle,
+                                text: l.tourRemoveBody,
+                                child: row,
+                              ),
+                            ),
+                          ),
+                          if (wallet.history.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            coachMark(
+                              key: _historyKey,
+                              title: l.walletHistoryButton,
+                              text: l.tourHistoryBody,
+                              last: true,
+                              child: TextButton.icon(
+                                onPressed: () => _openHistory(context),
+                                icon: const Icon(Icons.bar_chart),
+                                label: Text(l.walletHistoryButton),
+                              ),
+                            ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 16),
-                FilledButton.icon(
-                  onPressed: () => _openScanner(context),
-                  icon: const Icon(Icons.qr_code_scanner),
-                  label: Text(l.walletScanButton),
-                ),
-              ],
+                  const SizedBox(height: 16),
+                  coachMark(
+                    key: _scanKey,
+                    title: l.walletScanButton,
+                    text: l.tourScanBody,
+                    radius: BorderRadius.circular(16),
+                    child: FilledButton.icon(
+                      onPressed: () => _openScanner(context),
+                      icon: const Icon(Icons.qr_code_scanner),
+                      label: Text(l.walletScanButton),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -169,9 +276,12 @@ class WalletScreen extends StatelessWidget {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.onSettings});
+  const _Header({required this.onSettings, required this.markSettings});
 
   final VoidCallback onSettings;
+
+  /// Wraps the gear in its coach mark.
+  final Widget Function(Widget button) markSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -198,10 +308,12 @@ class _Header extends StatelessWidget {
             ],
           ),
         ),
-        IconButton(
-          onPressed: onSettings,
-          icon: const Icon(Icons.settings_outlined),
-          tooltip: l.settingsTitle,
+        markSettings(
+          IconButton(
+            onPressed: onSettings,
+            icon: const Icon(Icons.settings_outlined),
+            tooltip: l.settingsTitle,
+          ),
         ),
       ],
     );
@@ -214,6 +326,7 @@ class _BalanceCard extends StatelessWidget {
     required this.containerCount,
     required this.returnedCents,
     required this.onReturned,
+    required this.markReturned,
   });
 
   final int balanceCents;
@@ -222,6 +335,9 @@ class _BalanceCard extends StatelessWidget {
 
   /// Null when there is nothing at home to return.
   final VoidCallback? onReturned;
+
+  /// Wraps "I returned them" in its coach mark.
+  final Widget Function(Widget button) markReturned;
 
   @override
   Widget build(BuildContext context) {
@@ -263,15 +379,17 @@ class _BalanceCard extends StatelessWidget {
           ),
           if (onReturned case final onReturned?) ...[
             const SizedBox(height: 16),
-            OutlinedButton.icon(
-              onPressed: onReturned,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: Colors.white,
-                side: const BorderSide(color: Colors.white70, width: 1.5),
-                minimumSize: const Size.fromHeight(46),
+            markReturned(
+              OutlinedButton.icon(
+                onPressed: onReturned,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  side: const BorderSide(color: Colors.white70, width: 1.5),
+                  minimumSize: const Size.fromHeight(46),
+                ),
+                icon: const Icon(Icons.recycling),
+                label: Text(l.walletReturnedButton),
               ),
-              icon: const Icon(Icons.recycling),
-              label: Text(l.walletReturnedButton),
             ),
           ],
         ],
@@ -281,12 +399,19 @@ class _BalanceCard extends StatelessWidget {
 }
 
 class _RecentScans extends StatelessWidget {
-  const _RecentScans({required this.scans, required this.onRemove});
+  const _RecentScans({
+    required this.scans,
+    required this.onRemove,
+    required this.markFirst,
+  });
 
   final List<Scan> scans;
 
   /// Asks before removing [Scan] from the wallet; true if it was removed.
   final Future<bool> Function(Scan) onRemove;
+
+  /// Wraps the newest row in its coach mark.
+  final Widget Function(Widget row) markFirst;
 
   @override
   Widget build(BuildContext context) {
@@ -336,7 +461,7 @@ class _RecentScans extends StatelessWidget {
                 final scan = scans[i];
                 // Swipe left, or long press, to remove a container that won't
                 // be accepted any more (damaged, lost).
-                return Dismissible(
+                final row = Dismissible(
                   key: ObjectKey(scan),
                   direction: DismissDirection.endToStart,
                   confirmDismiss: (_) => onRemove(scan),
@@ -354,6 +479,7 @@ class _RecentScans extends StatelessWidget {
                     child: _ScanTile(scan: scan),
                   ),
                 );
+                return i == 0 ? markFirst(row) : row;
               },
             ),
         ],
@@ -374,6 +500,13 @@ class _ScanTile extends StatelessWidget {
     final scheme = ColorScheme.of(context);
     final product = scan.product;
     final strong = textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700);
+    final amount = Text(
+      '+${formatEuros(scan.depositCents, l)}',
+      style: strong?.copyWith(color: scheme.primary),
+    );
+    // Very large text: beside the name the amount leaves the name no room and
+    // runs off a small phone, so it goes under it.
+    final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.5;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),
       child: Row(
@@ -409,14 +542,11 @@ class _ScanTile extends StatelessWidget {
                     color: scheme.onSurfaceVariant,
                   ),
                 ),
+                if (stacked) amount,
               ],
             ),
           ),
-          const SizedBox(width: 12),
-          Text(
-            '+${formatEuros(scan.depositCents, l)}',
-            style: strong?.copyWith(color: scheme.primary),
-          ),
+          if (!stacked) ...[const SizedBox(width: 12), amount],
         ],
       ),
     );

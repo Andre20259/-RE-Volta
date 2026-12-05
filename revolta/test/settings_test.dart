@@ -81,9 +81,79 @@ void main() {
     await loaded()
       ..setThemeMode(ThemeMode.dark)
       ..setLocale(const Locale('pt'))
-      ..setLocale(null);
+      ..setLocale(null)
+      ..markTourSeen(Tour.wallet)
+      ..resetTours();
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString('wallet'), wallet);
+  });
+
+  Iterable<Tour> due(Settings s) => Tour.values.where((t) => !s.tourSeen(t));
+
+  test('with nothing saved every tour is due after load', () async {
+    SharedPreferences.setMockInitialValues({});
+    expect(due(await loaded()), Tour.values);
+  });
+
+  test(
+    'a marked tour stays seen after a restart, the others stay due',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final s = await loaded();
+      s.markTourSeen(Tour.scanner);
+      expect(s.tourSeen(Tour.scanner), isTrue);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getBool('scannerTourSeen'), isTrue);
+      final again = await loaded();
+      expect(again.tourSeen(Tour.scanner), isTrue);
+      expect(due(again), Tour.values.where((t) => t != Tour.scanner));
+    },
+  );
+
+  test('resetTours makes every tour due and forgets the saved flags', () async {
+    SharedPreferences.setMockInitialValues({});
+    final s = await loaded();
+    for (final t in Tour.values) {
+      s.markTourSeen(t);
+    }
+    expect(due(s), isEmpty);
+    s.resetTours();
+    expect(due(s), Tour.values);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getKeys().where((k) => k.endsWith('TourSeen')), isEmpty);
+    expect(due(await loaded()), Tour.values);
+  });
+
+  test('the tour flags stay on this phone and notify nothing', () async {
+    SharedPreferences.setMockInitialValues({});
+    final s = await loaded();
+    var notified = 0;
+    s.addListener(() => notified++);
+    s
+      ..markTourSeen(Tour.wallet)
+      ..markTourSeen(Tour.wallet)
+      ..resetTours()
+      ..markTourSeen(Tour.wallet);
+    expect(notified, 0);
+    expect(s.toJson().keys, ['themeMode', 'languageCode']);
+    s.restore({
+      'themeMode': 'light',
+      'languageCode': 'en',
+      'walletTourSeen': false,
+    });
+    expect(s.tourSeen(Tour.wallet), isTrue);
+  });
+
+  test('a wrong-typed tour flag shows the tour without throwing', () async {
+    for (final value in <Object>['yes', 1]) {
+      SharedPreferences.setMockInitialValues({'walletTourSeen': value});
+      expect((await loaded()).tourSeen(Tour.wallet), isFalse, reason: '$value');
+    }
+  });
+
+  test('the old walkthrough flag alone leaves every tour due', () async {
+    SharedPreferences.setMockInitialValues({'onboardingSeen': true});
+    expect(due(await loaded()), Tour.values);
   });
 
   test('toJson and restore round-trip the choices', () {
@@ -138,6 +208,11 @@ void main() {
     expect(s.locale, const Locale('en'));
     s.setLocale(null);
     expect(s.locale, isNull);
+    expect(due(s), isEmpty);
+    s.markTourSeen(Tour.form);
+    expect(due(s), isEmpty);
+    s.resetTours();
+    expect(due(s), Tour.values);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getKeys(), isEmpty);
   });

@@ -362,4 +362,109 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get accountKeepPhone => 'Keep this phone\'s wallet';
+
+  @override
+  String get settingsHowItWorks => 'How the app works';
+
+  @override
+  String get tourNext => 'Next';
+
+  @override
+  String get tourSkip => 'Skip';
+
+  @override
+  String get tourDone => 'Done';
+
+  @override
+  String get tourBalanceTitle => 'Money waiting at home';
+
+  @override
+  String tourBalanceBody(String deposit) {
+    return 'Each Volta bottle or can you scan adds its $deposit deposit here. You get it back when a Volta machine takes the container.';
+  }
+
+  @override
+  String get tourLastScannedTitle => 'Last scanned';
+
+  @override
+  String get tourLastScannedBody =>
+      'The containers you scanned and haven\'t returned yet are listed here.';
+
+  @override
+  String get tourScanBody =>
+      'Opens the camera to read the barcode of a bottle or can and tell you if it\'s Volta.';
+
+  @override
+  String get tourSettingsBody =>
+      'Language, light or dark theme, an optional Google backup, and this guide again.';
+
+  @override
+  String get tourRemoveTitle => 'Damaged or lost?';
+
+  @override
+  String get tourRemoveBody =>
+      'Swipe a container left, or long-press it, to take it off your wallet.';
+
+  @override
+  String get tourReturnedBody =>
+      'Tap this once a Volta machine has taken your containers. The balance moves to your all-time returned total.';
+
+  @override
+  String get tourHistoryBody =>
+      'Every container you\'ve scanned, returned or not, and the drinks you have most.';
+
+  @override
+  String get tourFrameTitle => 'Line up the barcode';
+
+  @override
+  String get tourFrameBody =>
+      'Hold the bars inside the frame. They\'re read on their own, with no button to press.';
+
+  @override
+  String get tourTypeCodeBody =>
+      'Won\'t read? Type the number printed under the bars.';
+
+  @override
+  String get tourFlashTitle => 'Flash';
+
+  @override
+  String get tourFlashBody =>
+      'Too dark to read the barcode? Turn the flash on here.';
+
+  @override
+  String get tourAddedTitle => 'Added to your wallet';
+
+  @override
+  String get tourAddedBody =>
+      'It\'s a Volta container, so its deposit is already in your wallet.';
+
+  @override
+  String get tourUndoBody =>
+      'Scanned it by mistake? Undo takes it back out of your wallet.';
+
+  @override
+  String get tourBackBody =>
+      'Keeps it in your wallet and takes you back there.';
+
+  @override
+  String get tourWhyTitle => 'Why not?';
+
+  @override
+  String get tourWhyBody =>
+      'This says why it doesn\'t count. Nothing was added to your wallet.';
+
+  @override
+  String get tourPrefilledTitle => 'Filled in for you';
+
+  @override
+  String get tourPrefilledBody =>
+      'Open Food Facts filled in what it knows about this product. Check each answer.';
+
+  @override
+  String get tourSymbolBody =>
+      'Look for it on the label. Without the symbol, it isn\'t Volta.';
+
+  @override
+  String get tourAddBody =>
+      'Shares it with everyone using the app, then tells you if it\'s Volta.';
 }

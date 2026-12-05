@@ -1,5 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:revolta/data/account.dart';
 import 'package:revolta/data/catalog.dart';
@@ -28,6 +32,7 @@ void usePhoneSize(WidgetTester tester) {
 Future<void> pumpApp(
   WidgetTester tester, {
   ProductSuggestion? suggestion,
+  Future<ProductSuggestion?> Function(String ean)? suggest,
   Settings? settings,
   Wallet? wallet,
   Account? account,
@@ -43,10 +48,54 @@ Future<void> pumpApp(
         catalog: Catalog(),
         contributions: MemoryContributions(),
         wallet: wallet,
-        suggest: (_) async => suggestion, // no real Open Food Facts in tests
+        // No real Open Food Facts in tests.
+        suggest: suggest ?? (_) async => suggestion,
       ),
     ),
   );
+}
+
+/// Settings loaded from a phone that saved [saved]: every tour without its
+/// `'<name>TourSeen'` key is due. pumpApp's unloaded Settings counts every tour
+/// as seen.
+Future<Settings> firstLaunch([Map<String, Object> saved = const {}]) async {
+  SharedPreferences.setMockInitialValues(saved);
+  final settings = Settings();
+  await settings.load();
+  return settings;
+}
+
+/// [finder] inside the coach mark showing now (the page behind has its own
+/// copy of labels like "Scan a container").
+Finder inTourCard(Finder finder) =>
+    find.descendant(of: find.byType(BlockSemantics), matching: finder);
+
+/// Steps through the coach-mark tour on screen: each title in order, with its
+/// body if [bodies] has one, Skip and Next on every step but the last, Done
+/// alone on the last.
+Future<void> walkTour(
+  WidgetTester tester,
+  List<String> titles, {
+  List<String> bodies = const [],
+  bool pt = false,
+}) async {
+  final (skip, next, done) = pt
+      ? ('Saltar', 'Seguinte', 'Concluir')
+      : ('Skip', 'Next', 'Done');
+  for (final (i, title) in titles.indexed) {
+    final last = i == titles.length - 1;
+    expect(inTourCard(find.text(title)), findsOneWidget, reason: title);
+    if (i < bodies.length) {
+      expect(inTourCard(find.text(bodies[i])), findsOneWidget);
+    }
+    expect(find.text(skip), last ? findsNothing : findsOneWidget);
+    expect(find.text(next), last ? findsNothing : findsOneWidget);
+    expect(find.text(done), last ? findsOneWidget : findsNothing);
+    // tapVisible: with large text the card scrolls.
+    await tapVisible(tester, find.text(last ? done : next));
+  }
+  expect(inTourCard(find.text(titles.last)), findsNothing);
+  expect(find.text(done), findsNothing);
 }
 
 /// Valid check digit, in neither the bundled list nor the shared database.
@@ -96,14 +145,23 @@ Future<void> scanByTyping(
 }) async {
   await tester.tap(find.text(pt ? 'Ler uma embalagem' : 'Scan a container'));
   await tester.pumpAndSettle();
+  await typeCode(tester, code, pt: pt);
+}
+
+/// From the scanner, types [code] and opens its result.
+Future<void> typeCode(
+  WidgetTester tester,
+  String code, {
+  bool pt = false,
+}) async {
   await tester.tap(
     find.text(pt ? 'Escrever o código' : 'Type the code instead'),
   );
   await tester.pumpAndSettle();
   await tester.enterText(find.byType(TextField), code);
   await tester.pump();
-  await tester.tap(find.text(pt ? 'Verificar código' : 'Check code'));
-  await tester.pumpAndSettle();
+  // Scrolled to: with large text the sheet's button starts below the screen.
+  await tapVisible(tester, find.text(pt ? 'Verificar código' : 'Check code'));
 }
 
 /// Scrolls [finder] into view and taps it.
@@ -211,7 +269,7 @@ Future<void> pumpResult(
   ThemeMode themeMode = ThemeMode.light,
 }) => pumpScreen(
   tester,
-  ResultScreen(result: result, wallet: Wallet()),
+  ResultScreen(result: result, wallet: Wallet(), settings: Settings()),
   themeMode: themeMode,
 );
 
@@ -1008,6 +1066,7 @@ void main() {
       ProductFormScreen(
         ean: newCode,
         wallet: formWallet,
+        settings: Settings(),
         scanService: ScanService(
           catalog: Catalog(),
           contributions: MemoryContributions(),
@@ -1051,6 +1110,504 @@ void main() {
       ),
       findsOneWidget,
     );
+    await expectDarkAndReadable(tester);
+    semantics.dispose();
+  });
+
+  testWidgets('first launch: the wallet tour points at four things, once', (
+    tester,
+  ) async {
+    usePhoneSize(tester);
+    final semantics = tester.ensureSemantics();
+    final settings = await firstLaunch();
+    expect(settings.tourSeen(Tour.wallet), isFalse);
+    await pumpApp(tester, settings: settings);
+    await tester.pumpAndSettle();
+    expect(find.text('My Volta wallet'), findsOneWidget);
+    await expectLater(tester, meetsGuideline(textContrastGuideline));
+    semantics.dispose();
+
+    await walkTour(
+      tester,
+      ['Money waiting at home', 'Last scanned', 'Scan a container', 'Settings'],
+      bodies: [
+        'Each Volta bottle or can you scan adds its €0.10 deposit here. You '
+            'get it back when a Volta machine takes the container.',
+        "The containers you scanned and haven't returned yet are listed here.",
+        'Opens the camera to read the barcode of a bottle or can and tell you '
+            "if it's Volta.",
+        'Language, light or dark theme, an optional Google backup, and this '
+            'guide again.',
+      ],
+    );
+    expect(settings.tourSeen(Tour.wallet), isTrue);
+    expect(settings.tourSeen(Tour.walletScans), isFalse); // nothing at home
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool('walletTourSeen'), isTrue);
+
+    // Next launch, from what this one saved.
+    await tester.pumpWidget(const SizedBox());
+    final next = Settings();
+    await next.load();
+    await pumpApp(tester, settings: next);
+    await tester.pumpAndSettle();
+    expect(find.text('My Volta wallet'), findsOneWidget);
+    expect(find.text('Next'), findsNothing);
+    expect(find.text('Money waiting at home'), findsNothing);
+  });
+
+  testWidgets('with containers at home the two wallet tours run back to back', (
+    tester,
+  ) async {
+    usePhoneSize(tester);
+    await pumpApp(
+      tester,
+      settings: await firstLaunch(),
+      wallet: Wallet()..add(scanOf(luso)),
+    );
+    await tester.pumpAndSettle();
+    await walkTour(tester, [
+      'Money waiting at home',
+      'Last scanned',
+      'Scan a container',
+      'Settings',
+    ]);
+    await walkTour(tester, [
+      'Damaged or lost?',
+      'I returned them',
+      'History and statistics',
+    ]);
+  });
+
+  testWidgets('Skip and Back end a tour for good and leave the screen usable', (
+    tester,
+  ) async {
+    usePhoneSize(tester);
+    final settings = await firstLaunch();
+    await pumpApp(tester, settings: settings);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Skip'));
+    await tester.pumpAndSettle();
+    expect(find.text('Next'), findsNothing);
+    expect(settings.tourSeen(Tour.wallet), isTrue);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool('walletTourSeen'), isTrue);
+
+    await tester.tap(find.text('Scan a container'));
+    await tester.pumpAndSettle();
+    expect(inTourCard(find.text('Line up the barcode')), findsOneWidget);
+    await tester.binding.handlePopRoute(); // Android Back
+    await tester.pumpAndSettle();
+    expect(find.text('Next'), findsNothing);
+    expect(find.text('Scan a bottle or can'), findsOneWidget);
+    expect(settings.tourSeen(Tour.scanner), isTrue);
+    expect(prefs.getBool('scannerTourSeen'), isTrue);
+
+    // Without a tour, Back leaves as before.
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('My Volta wallet'), findsOneWidget);
+    expect(find.text('Next'), findsNothing);
+  });
+
+  testWidgets('each screen explains itself the first time only', (
+    tester,
+  ) async {
+    usePhoneSize(tester);
+    final settings = await firstLaunch({'walletTourSeen': true});
+    await pumpApp(tester, settings: settings);
+    await tester.pumpAndSettle();
+    expect(find.text('Next'), findsNothing); // nothing at home yet
+
+    await tester.tap(find.text('Scan a container'));
+    await tester.pumpAndSettle();
+    await walkTour(
+      tester,
+      ['Line up the barcode', 'Type the code instead', 'Flash'],
+      bodies: [
+        "Hold the bars inside the frame. They're read on their own, with no "
+            'button to press.',
+        "Won't read? Type the number printed under the bars.",
+        'Too dark to read the barcode? Turn the flash on here.',
+      ],
+    );
+
+    await typeCode(tester, '5601163108715');
+    expect(find.text('Volta container'), findsOneWidget);
+    await walkTour(
+      tester,
+      ['Added to your wallet', 'Undo', 'Back to wallet'],
+      bodies: [
+        "It's a Volta container, so its deposit is already in your wallet.",
+        'Scanned it by mistake? Undo takes it back out of your wallet.',
+        'Keeps it in your wallet and takes you back there.',
+      ],
+    );
+
+    // One container at home: the wallet now explains what to do with it.
+    await tester.tap(find.text('Back to wallet'));
+    await tester.pumpAndSettle();
+    await walkTour(
+      tester,
+      ['Damaged or lost?', 'I returned them', 'History and statistics'],
+      bodies: [
+        'Swipe a container left, or long-press it, to take it off your '
+            'wallet.',
+        'Tap this once a Volta machine has taken your containers. The '
+            'balance moves to your all-time returned total.',
+        "Every container you've scanned, returned or not, and the drinks you "
+            'have most.',
+      ],
+    );
+
+    await scanByTyping(tester, '5601163108715');
+    expect(find.text('Volta container'), findsOneWidget);
+    expect(find.text('Next'), findsNothing);
+    await backToWallet(tester);
+    expect(find.text('Next'), findsNothing);
+
+    await scanByTyping(tester, '5601163002716'); // Luso 7 L
+    expect(find.text('Not a Volta container'), findsOneWidget);
+    await walkTour(
+      tester,
+      ['Why not?'],
+      bodies: [
+        "This says why it doesn't count. Nothing was added to your wallet.",
+      ],
+    );
+    await backToWallet(tester);
+    await scanByTyping(tester, '5601163002716');
+    expect(find.text('Not a Volta container'), findsOneWidget);
+    expect(find.text('Done'), findsNothing);
+    await backToWallet(tester);
+
+    await scanByTyping(tester, newCode);
+    expect(find.text('Product not found'), findsOneWidget);
+    await walkTour(
+      tester,
+      ['Does it show the Volta symbol?', 'Add product'],
+      bodies: [
+        "Look for it on the label. Without the symbol, it isn't Volta.",
+        "Shares it with everyone using the app, then tells you if it's Volta.",
+      ],
+    );
+    for (final tour in Tour.values) {
+      expect(settings.tourSeen(tour), isTrue, reason: tour.name);
+    }
+  });
+
+  testWidgets('with an Open Food Facts suggestion the form tour starts at '
+      'what it filled in', (tester) async {
+    usePhoneSize(tester);
+    await pumpApp(
+      tester,
+      settings: await firstLaunch({
+        'walletTourSeen': true,
+        'scannerTourSeen': true,
+      }),
+      suggestion: const ProductSuggestion(name: 'Pepsi'),
+    );
+    await scanByTyping(tester, newCode);
+    await walkTour(
+      tester,
+      ['Filled in for you', 'Does it show the Volta symbol?', 'Add product'],
+      bodies: [
+        'Open Food Facts filled in what it knows about this product. Check '
+            'each answer.',
+      ],
+    );
+  });
+
+  testWidgets('How the app works closes Settings and shows every tour again', (
+    tester,
+  ) async {
+    usePhoneSize(tester);
+    final keys = [for (final tour in Tour.values) '${tour.name}TourSeen'];
+    // Every tour seen but the wallet's (Tour.values.first), shown now in light.
+    final settings = await firstLaunch({
+      for (final key in keys.skip(1)) key: true,
+    });
+    await pumpApp(tester, settings: settings);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Skip'));
+    await tester.pumpAndSettle();
+    expect(find.text('Next'), findsNothing);
+
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dark'));
+    await tester.pumpAndSettle();
+    // Called directly, twice: a double tap must not close the wallet too or
+    // stack two tours.
+    final onTap = tester
+        .widget<ListTile>(find.widgetWithText(ListTile, 'How the app works'))
+        .onTap!;
+    onTap();
+    onTap();
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(AppBar, 'Settings'), findsNothing);
+    expect(find.text('My Volta wallet'), findsOneWidget);
+    expect(inTourCard(find.text('Money waiting at home')), findsOneWidget);
+    expect(find.text('Next'), findsOneWidget);
+    // The card follows the theme picked since it last showed.
+    final card = tester.widget<Material>(
+      find
+          .ancestor(
+            of: inTourCard(find.text('Money waiting at home')),
+            matching: find.byType(Material),
+          )
+          .first,
+    );
+    expect(card.color, buildTheme(Brightness.dark).colorScheme.inverseSurface);
+    final prefs = await SharedPreferences.getInstance();
+    for (final (i, tour) in Tour.values.indexed) {
+      expect(settings.tourSeen(tour), isFalse, reason: tour.name);
+      expect(prefs.get(keys[i]), isNull, reason: keys[i]);
+    }
+
+    await tester.tap(find.text('Skip'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Scan a container'));
+    await tester.pumpAndSettle();
+    expect(inTourCard(find.text('Line up the barcode')), findsOneWidget);
+  });
+
+  testWidgets('the camera is ignored while the scanner tour shows', (
+    tester,
+  ) async {
+    usePhoneSize(tester);
+    final wallet = Wallet();
+    await pumpApp(
+      tester,
+      wallet: wallet,
+      settings: await firstLaunch({'walletTourSeen': true}),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Scan a container'));
+    await tester.pumpAndSettle();
+    expect(inTourCard(find.text('Line up the barcode')), findsOneWidget);
+
+    tester.widget<MobileScanner>(find.byType(MobileScanner)).onDetect!(
+      const BarcodeCapture(barcodes: [Barcode(rawValue: '5601163108715')]),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Volta container'), findsNothing);
+    expect(inTourCard(find.text('Line up the barcode')), findsOneWidget);
+    expect(wallet.balanceCents, 0);
+  });
+
+  testWidgets('a scan read before the scanner tour starts puts the tour off '
+      'until the scanner is back on top, then the camera reads again', (
+    tester,
+  ) async {
+    usePhoneSize(tester);
+    final lookup = Completer<ProductSuggestion?>();
+    final wallet = Wallet();
+    await pumpApp(
+      tester,
+      wallet: wallet,
+      settings: await firstLaunch({
+        'walletTourSeen': true,
+        'formTourSeen': true,
+      }),
+      suggest: (_) => lookup.future, // a slow Open Food Facts
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Scan a container'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50)); // still sliding in
+    void detect(String code) => tester
+        .widget<MobileScanner>(find.byType(MobileScanner))
+        .onDetect!(BarcodeCapture(barcodes: [Barcode(rawValue: code)]));
+    detect(newCode);
+    // Not pumpAndSettle: the lookup spinner never settles.
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(find.text('Next'), findsNothing);
+
+    lookup.complete(null);
+    await tester.pumpAndSettle();
+    expect(find.text('Product not found'), findsOneWidget);
+    expect(find.text('Next'), findsNothing);
+    await tester.binding.handlePopRoute(); // back to the scanner
+    await tester.pumpAndSettle();
+    await walkTour(tester, [
+      'Line up the barcode',
+      'Type the code instead',
+      'Flash',
+    ]);
+
+    detect('5601163108715');
+    await tester.pumpAndSettle();
+    expect(find.text('Volta container'), findsOneWidget);
+    expect(wallet.balanceCents, 10);
+  });
+
+  testWidgets('after Skip the second wallet tour waits for the next scan; a '
+      'tour whose targets go away ends unseen', (tester) async {
+    usePhoneSize(tester);
+    final wallet = Wallet()..add(scanOf(luso));
+    final settings = await firstLaunch();
+    await pumpApp(tester, settings: settings, wallet: wallet);
+    await tester.pumpAndSettle();
+    expect(inTourCard(find.text('Money waiting at home')), findsOneWidget);
+    await tester.tap(find.text('Skip'));
+    await tester.pumpAndSettle();
+    expect(find.text('Next'), findsNothing);
+
+    wallet.add(scanOf(luso));
+    await tester.pumpAndSettle();
+    expect(inTourCard(find.text('Damaged or lost?')), findsOneWidget);
+
+    // As a restored backup with nothing at home would.
+    wallet.reset();
+    await tester.pumpAndSettle();
+    expect(find.text('Next'), findsNothing);
+    expect(settings.tourSeen(Tour.walletScans), isFalse);
+
+    wallet.add(scanOf(luso));
+    await tester.pumpAndSettle();
+    expect(inTourCard(find.text('Damaged or lost?')), findsOneWidget);
+  });
+
+  testWidgets('closing the app mid-tour leaves nothing behind and shows the '
+      'tour again next time', (tester) async {
+    usePhoneSize(tester);
+    final settings = await firstLaunch();
+    await pumpApp(tester, settings: settings);
+    await tester.pumpAndSettle();
+    // A second tap on the card already moving on must not skip a step.
+    final next = tester
+        .widget<TextButton>(find.widgetWithText(TextButton, 'Next'))
+        .onPressed!;
+    next();
+    await tester.pump();
+    next();
+    await tester.pumpAndSettle();
+    expect(inTourCard(find.text('Last scanned')), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+    expect(find.text('Last scanned'), findsNothing);
+    expect(find.text('Next'), findsNothing);
+    expect(settings.tourSeen(Tour.wallet), isFalse);
+
+    await pumpApp(tester, settings: settings);
+    await tester.pumpAndSettle();
+    expect(inTourCard(find.text('Money waiting at home')), findsOneWidget);
+  });
+
+  testWidgets('Portuguese: the tours fit at 320×640 with double text', (
+    tester,
+  ) async {
+    usePhoneSize(tester);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    await pumpApp(
+      tester,
+      settings: await firstLaunch({'languageCode': 'pt'}),
+      suggestion: const ProductSuggestion(name: 'Pepsi'),
+    );
+    await tester.pumpAndSettle();
+    await walkTour(tester, [
+      'Dinheiro à tua espera em casa',
+      'Últimas leituras',
+      'Ler uma embalagem',
+      'Definições',
+    ], pt: true);
+
+    await tester.tap(find.text('Ler uma embalagem'));
+    await tester.pumpAndSettle();
+    await walkTour(tester, [
+      'Alinha o código de barras',
+      'Escrever o código',
+      'Lanterna',
+    ], pt: true);
+
+    await typeCode(tester, newCode, pt: true);
+    await walkTour(tester, [
+      'Já preenchido',
+      'Tem o símbolo Volta?',
+      'Adicionar produto',
+    ], pt: true);
+  });
+
+  // Also the result's tags and the wallet's scan rows, which once overflowed
+  // at double text (the test font is wider than real ones).
+  testWidgets('Portuguese: the result and scan tours fit at 320×640 with '
+      'double text', (tester) async {
+    usePhoneSize(tester);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    await pumpApp(
+      tester,
+      settings: await firstLaunch({
+        'languageCode': 'pt',
+        'walletTourSeen': true,
+        'scannerTourSeen': true,
+      }),
+    );
+    await scanByTyping(tester, '5601163108715', pt: true);
+    await walkTour(tester, [
+      'Adicionada à tua carteira',
+      'Anular',
+      'Voltar à carteira',
+    ], pt: true);
+    await tapVisible(tester, find.text('Voltar à carteira'));
+    await walkTour(tester, [
+      'Estragou-se ou perdeu-se?',
+      'Já as devolvi',
+      'Histórico e estatísticas',
+    ], pt: true);
+
+    await scanByTyping(tester, '5601163002716', pt: true);
+    await walkTour(tester, ['Porque não?'], pt: true);
+  });
+
+  testWidgets('dark mode and screen readers: the tour card is readable and '
+      'the only thing reachable', (tester) async {
+    usePhoneSize(tester);
+    final semantics = tester.ensureSemantics();
+    await pumpApp(tester, settings: await firstLaunch({'themeMode': 'dark'}));
+    await tester.pumpAndSettle();
+    expect(inTourCard(find.text('Money waiting at home')), findsOneWidget);
+    await expectDarkAndReadable(tester);
+    expect(
+      tester.getSemantics(find.text('Money waiting at home')),
+      isSemantics(isHeader: true),
+    );
+    for (final button in ['Next', 'Skip']) {
+      expect(
+        tester.getSemantics(find.text(button)),
+        isSemantics(label: button, isButton: true, hasTapAction: true),
+      );
+    }
+    // The dimmed wallet behind can't be reached.
+    expect(find.semantics.byLabel('Scan a container'), findsNothing);
+    expect(find.semantics.byLabel('Next'), findsOneWidget);
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+
+    await pumpScreen(
+      tester,
+      ResultScreen(
+        result: const NotVoltaResult(
+          Product(
+            ean: '5601163002716',
+            name: 'Água Natural sem Gás Luso 7 L',
+            material: ContainerMaterial.plastic,
+            volumeLiters: 7,
+            depositCents: 0,
+          ),
+        ),
+        wallet: Wallet(),
+        settings: await firstLaunch(),
+      ),
+      themeMode: ThemeMode.dark,
+    );
+    await tester.pumpAndSettle();
+    expect(inTourCard(find.text('Why not?')), findsOneWidget);
     await expectDarkAndReadable(tester);
     semantics.dispose();
   });
