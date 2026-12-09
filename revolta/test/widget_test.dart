@@ -933,7 +933,7 @@ void main() {
     await tapVisible(tester, find.text('Histórico e estatísticas'));
     expect(find.text('Histórico'), findsOneWidget);
     expect(find.text('MAIS CONSUMIDOS'), findsOneWidget);
-    expect(find.text('1 embalagem'), findsOneWidget);
+    expect(find.text('×1'), findsOneWidget); // on the podium
     expect(
       find.text('1 embalagem lida · ${ptEuros('0,10')} em depósitos'),
       findsOneWidget,

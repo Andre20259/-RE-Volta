@@ -13,6 +13,12 @@ abstract final class AppColors {
   static const scannerDarker = Color(0xFF121916);
   static const scannerAccent = Color(0xFF7ED8B4);
   static const torch = Color(0xFFF5C542);
+
+  /// The history's podium, in both modes; [podiumText] on each.
+  static const gold = Color(0xFFE9B949);
+  static const silver = Color(0xFFC3CAD3);
+  static const bronze = Color(0xFFD3935C);
+  static const podiumText = Color(0xFF2B2416);
 }
 
 /// Light mode pins the mock-up colours; dark mode takes every colour from the

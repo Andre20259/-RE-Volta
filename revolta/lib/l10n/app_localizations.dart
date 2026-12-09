@@ -260,6 +260,24 @@ abstract class AppLocalizations {
   /// **'MOST CONSUMED'**
   String get historyMostConsumed;
 
+  /// Screen readers: first place on the most-consumed podium.
+  ///
+  /// In en, this message translates to:
+  /// **'Gold'**
+  String get historyGold;
+
+  /// No description provided for @historySilver.
+  ///
+  /// In en, this message translates to:
+  /// **'Silver'**
+  String get historySilver;
+
+  /// No description provided for @historyBronze.
+  ///
+  /// In en, this message translates to:
+  /// **'Bronze'**
+  String get historyBronze;
+
   /// No description provided for @historyAllScans.
   ///
   /// In en, this message translates to:

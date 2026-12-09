@@ -54,6 +54,11 @@ Future<void> pumpHistory(
   ),
 );
 
+Future<void> scrollToEnd(WidgetTester tester) async {
+  await tester.drag(find.byType(ListView), const Offset(0, -2000));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets('returned containers stay, products are ranked', (tester) async {
     usePhoneSize(tester);
@@ -69,8 +74,9 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('MOST CONSUMED'), findsOneWidget);
-    expect(find.text('6 containers'), findsOneWidget);
-    expect(find.text('2 containers'), findsOneWidget);
+    expect(find.text('×6'), findsOneWidget);
+    expect(find.text('×2'), findsOneWidget);
+    await scrollToEnd(tester); // the rows are built as they scroll in
     expect(find.textContaining('· at home'), findsOneWidget);
     expect(find.textContaining('· returned'), findsNWidgets(2));
   });
@@ -89,10 +95,87 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('MAIS CONSUMIDOS'), findsOneWidget);
-    expect(find.text('6 embalagens'), findsOneWidget);
-    expect(find.text('2 embalagens'), findsOneWidget);
+    expect(find.text('×6'), findsOneWidget);
+    expect(find.text('×2'), findsOneWidget);
+    await scrollToEnd(tester);
     expect(find.textContaining('· em casa'), findsOneWidget);
     expect(find.textContaining('· devolvida'), findsNWidgets(2));
+  });
+
+  /// Cola 4 containers, Pepsi 3, Fanta 2, Sumol 1.
+  Wallet fourDrinks() {
+    final wallet = Wallet();
+    for (final (i, (name, times)) in [
+      ('Cola', 4),
+      ('Pepsi', 3),
+      ('Fanta', 2),
+      ('Sumol', 1),
+    ].indexed) {
+      final drink = Product(
+        ean: '560000000000$i',
+        name: name,
+        material: ContainerMaterial.metal,
+        volumeLiters: 0.33,
+        depositCents: 10,
+      );
+      for (var n = 0; n < times; n++) {
+        wallet.add(scanOf(drink));
+      }
+    }
+    return wallet;
+  }
+
+  double x(WidgetTester tester, String text) =>
+      tester.getCenter(find.text(text)).dx;
+  double y(WidgetTester tester, String text) =>
+      tester.getCenter(find.text(text)).dy;
+
+  testWidgets('the podium has the top three: silver, gold, bronze, gold '
+      'tallest', (tester) async {
+    usePhoneSize(tester);
+    final semantics = tester.ensureSemantics();
+    await pumpHistory(tester, fourDrinks());
+
+    expect(find.text('×1'), findsNothing); // Sumol, fourth
+    expect(x(tester, '×3'), lessThan(x(tester, '×4')));
+    expect(x(tester, '×4'), lessThan(x(tester, '×2')));
+    // The steps share a floor, so a taller step's number sits higher.
+    expect(y(tester, '1'), lessThan(y(tester, '2')));
+    expect(y(tester, '2'), lessThan(y(tester, '3')));
+    for (final read in [
+      'Gold.*Cola.*4 containers',
+      'Silver.*Pepsi.*3 containers',
+      'Bronze.*Fanta.*2 containers',
+    ]) {
+      expect(
+        find.bySemanticsLabel(RegExp(read, dotAll: true)),
+        findsOneWidget,
+        reason: read,
+      );
+    }
+    semantics.dispose();
+  });
+
+  testWidgets('with one product, gold stands alone in the middle', (
+    tester,
+  ) async {
+    usePhoneSize(tester);
+    await pumpHistory(tester, Wallet()..add(scanOf(bottle)));
+    expect(find.text('2'), findsNothing);
+    expect(find.text('3'), findsNothing);
+    expect(x(tester, '1'), moreOrLessEquals(160, epsilon: 0.5));
+  });
+
+  testWidgets('Portuguese: the podium fits at 320×640 with double text', (
+    tester,
+  ) async {
+    usePhoneSize(tester);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    await pumpHistory(tester, fourDrinks(), locale: const Locale('pt'));
+    expect(find.text('MAIS CONSUMIDOS'), findsOneWidget);
+    expect(y(tester, '1'), lessThan(y(tester, '2')));
+    expect(y(tester, '2'), lessThan(y(tester, '3')));
   });
 
   testWidgets('an empty history says so', (tester) async {
@@ -139,6 +222,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('History'), findsOneWidget);
-    expect(find.text('1 container'), findsOneWidget);
+    expect(find.text('×1'), findsOneWidget);
   });
 }

@@ -125,6 +125,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get historyMostConsumed => 'MOST CONSUMED';
 
   @override
+  String get historyGold => 'Gold';
+
+  @override
+  String get historySilver => 'Silver';
+
+  @override
+  String get historyBronze => 'Bronze';
+
+  @override
   String get historyAllScans => 'ALL SCANS';
 
   @override

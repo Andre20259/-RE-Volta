@@ -33,7 +33,7 @@ Two things get in the way:
   - **Undo** takes back the last scan.
   - Swipe left or long-press a scan to remove a container that got damaged or lost.
   - **I returned them** empties the wallet after a trip to the machine and adds it to an all-time returned total.
-- **History and statistics:** every container ever scanned, and the drinks you consume most.
+- **History and statistics:** every container ever scanned, and a gold, silver and bronze podium of the three drinks you consume most.
 - **Collaborative:** when nobody knows a barcode yet, the app asks the person for the name, capacity, type, material and whether it shows the Volta symbol. The answer is shared with every phone through Cloud Firestore, so nobody is asked twice. Open Food Facts pre-fills what it knows.
 - **Portuguese and English, light and dark mode,** each following the phone by default.
 - **Works offline with no account.** Optional **Google sign-in** backs up the wallet, history and settings, and brings them back on another phone.

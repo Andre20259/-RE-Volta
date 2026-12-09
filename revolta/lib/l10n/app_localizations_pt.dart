@@ -128,6 +128,15 @@ class AppLocalizationsPt extends AppLocalizations {
   String get historyMostConsumed => 'MAIS CONSUMIDOS';
 
   @override
+  String get historyGold => 'Ouro';
+
+  @override
+  String get historySilver => 'Prata';
+
+  @override
+  String get historyBronze => 'Bronze';
+
+  @override
   String get historyAllScans => 'TODAS AS LEITURAS';
 
   @override

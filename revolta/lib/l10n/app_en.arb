@@ -88,6 +88,12 @@
     }
   },
   "historyMostConsumed": "MOST CONSUMED",
+  "historyGold": "Gold",
+  "@historyGold": {
+    "description": "Screen readers: first place on the most-consumed podium."
+  },
+  "historySilver": "Silver",
+  "historyBronze": "Bronze",
   "historyAllScans": "ALL SCANS",
   "historyAtHome": "at home",
   "historyReturned": "returned",
